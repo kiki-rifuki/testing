@@ -55,9 +55,9 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
         _showDatePicker.value = null
     }
 
-    fun showFromDatePicker() = _showDatePicker.value = DatePickerType.From
-    fun showToDatePicker() = _showDatePicker.value = DatePickerType.To
-    fun dismissDatePicker() = _showDatePicker.value = null
+    fun showFromDatePicker() { _showDatePicker.value = DatePickerType.From }
+    fun showToDatePicker() { _showDatePicker.value = DatePickerType.To }
+    fun dismissDatePicker() { _showDatePicker.value = null }
 
     fun clearExportStatus() { _exportStatus.value = ExportStatus.Idle }
     fun clearResetStatus() { _resetStatus.value = ResetStatus.Idle }

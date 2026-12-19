@@ -65,7 +65,7 @@ object ExcelExporter {
         sales.forEachIndexed { index, sale ->
             val row = sheet.createRow(4 + index)
             row.createCell(0).setCellValue(sale.itemName)
-            row.createCell(1).setCellValue(sale.quantity)
+            row.createCell(1).setCellValue(sale.quantity.toDouble())
             val priceCell = row.createCell(2)
             priceCell.setCellValue(sale.price)
             priceCell.cellStyle = currencyStyle
