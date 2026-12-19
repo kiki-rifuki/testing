@@ -5,14 +5,19 @@ import androidx.lifecycle.viewModelScope
 import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SaleRepository
 import com.example.salestracker.util.ExcelExporter
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
 
     private val _fromDate = MutableStateFlow(LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE))
@@ -27,17 +32,15 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
     val resetStatus = _resetStatus.asStateFlow()
     val showDatePicker = _showDatePicker.asStateFlow()
 
-    val filteredSales = combine(
-        repository.getSalesByDateRange(_fromDate.value, _toDate.value),
-        _fromDate,
-        _toDate
-    ) { sales, _, _ -> sales }.asStateFlow()
+    private val dateRange = combine(_fromDate, _toDate) { from, to -> from to to }
 
-    val filteredTotal = combine(
-        repository.getTotalByDateRange(_fromDate.value, _toDate.value),
-        _fromDate,
-        _toDate
-    ) { total, _, _ -> total }.asStateFlow()
+    val filteredSales = dateRange
+        .flatMapLatest { (from, to) -> repository.getSalesByDateRange(from, to) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val filteredTotal = dateRange
+        .flatMapLatest { (from, to) -> repository.getTotalByDateRange(from, to) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0.0)
 
     val allSales = repository.allSales
     val grandTotal = repository.grandTotal
@@ -55,6 +58,9 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
     fun showFromDatePicker() = _showDatePicker.value = DatePickerType.From
     fun showToDatePicker() = _showDatePicker.value = DatePickerType.To
     fun dismissDatePicker() = _showDatePicker.value = null
+
+    fun clearExportStatus() { _exportStatus.value = ExportStatus.Idle }
+    fun clearResetStatus() { _resetStatus.value = ResetStatus.Idle }
 
     fun addSale(itemName: String, quantity: Int, price: Double) {
         val sale = Sale(

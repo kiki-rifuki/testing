@@ -6,17 +6,21 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.viewModels
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,34 +31,35 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.icons.Icons
-import androidx.compose.material3.icons.filled.Add
-import androidx.compose.material3.icons.filled.FileDownload
-import androidx.compose.material3.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.salestracker.R
+import com.example.salestracker.data.SaleRepositoryProvider
 
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
@@ -100,52 +105,44 @@ fun SalesScreen(viewModel: SalesViewModel) {
     val fromDate by viewModel.fromDate.collectAsStateWithLifecycle()
     val toDate by viewModel.toDate.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+
     // Handle export status
-    androidx.compose.runtime.LaunchedEffect(exportStatus) {
-        when (exportStatus) {
+    LaunchedEffect(exportStatus) {
+        when (val status = exportStatus) {
             is SalesViewModel.ExportStatus.Success -> {
-                snackbarHostState.showSnackbar(
+                val result = snackbarHostState.showSnackbar(
                     message = "Exported successfully",
                     actionLabel = "Open",
                     duration = androidx.compose.material3.SnackbarDuration.Long
-                ) {
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(exportStatus.uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    (androidx.compose.ui.platform.LocalContext.current as ComponentActivity).startActivity(intent)
-                }
-                viewModel._exportStatus.value = SalesViewModel.ExportStatus.Idle
+                )
+                if (result == SnackbarResult.ActionPerformed) openXlsx(context, status.uri)
+                viewModel.clearExportStatus()
             }
             is SalesViewModel.ExportStatus.Error -> {
-                snackbarHostState.showSnackbar(message = exportStatus.message)
-                viewModel._exportStatus.value = SalesViewModel.ExportStatus.Idle
+                snackbarHostState.showSnackbar(message = status.message)
+                viewModel.clearExportStatus()
             }
             else -> {}
         }
     }
 
     // Handle reset status
-    androidx.compose.runtime.LaunchedEffect(resetStatus) {
-        when (resetStatus) {
+    LaunchedEffect(resetStatus) {
+        when (val status = resetStatus) {
             is SalesViewModel.ResetStatus.Success -> {
-                snackbarHostState.showSnackbar(
+                val result = snackbarHostState.showSnackbar(
                     message = "Reset complete. Data saved as XLSX.",
                     actionLabel = "Open",
                     duration = androidx.compose.material3.SnackbarDuration.Long
-                ) {
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(resetStatus.uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    (androidx.compose.ui.platform.LocalContext.current as ComponentActivity).startActivity(intent)
-                }
-                viewModel._resetStatus.value = SalesViewModel.ResetStatus.Idle
+                )
+                if (result == SnackbarResult.ActionPerformed) openXlsx(context, status.uri)
+                viewModel.clearResetStatus()
                 showResetDialog = false
             }
             is SalesViewModel.ResetStatus.Error -> {
-                snackbarHostState.showSnackbar(message = resetStatus.message)
-                viewModel._resetStatus.value = SalesViewModel.ResetStatus.Idle
+                snackbarHostState.showSnackbar(message = status.message)
+                viewModel.clearResetStatus()
             }
             else -> {}
         }
@@ -155,16 +152,19 @@ fun SalesScreen(viewModel: SalesViewModel) {
     showDatePicker?.let { pickerType ->
         val currentDate = if (pickerType == SalesViewModel.DatePickerType.From) fromDate else toDate
         val (year, month, day) = currentDate.split("-").map { it.toInt() }
-        DatePickerDialog(
-            onDateSet = { _, y, m, d ->
+        val dialog = DatePickerDialog(
+            context,
+            { _, y, m, d ->
                 val selected = String.format("%04d-%02d-%02d", y, m + 1, d)
                 if (pickerType == SalesViewModel.DatePickerType.From) viewModel.setFromDate(selected)
                 else viewModel.setToDate(selected)
             },
-            year = year,
-            month = month - 1,
-            dayOfMonth = day
-        ).show()
+            year,
+            month - 1,
+            day
+        )
+        dialog.setOnCancelListener { viewModel.dismissDatePicker() }
+        dialog.show()
     }
 
     Scaffold(
@@ -319,7 +319,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
-                    onClick = { viewModel.exportSales(androidx.compose.ui.platform.LocalContext.current) },
+                    onClick = { viewModel.exportSales(context) },
                     modifier = Modifier.weight(1f),
                     enabled = exportStatus is! SalesViewModel.ExportStatus.Loading
                 ) {
@@ -327,7 +327,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp))
                     } else {
                         Icon(Icons.Default.FileDownload, contentDescription = null)
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(end = 8.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.export))
                     }
                 }
@@ -347,7 +347,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         )
                     } else {
                         Icon(Icons.Default.Refresh, contentDescription = null)
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(end = 8.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.finish_reset))
                     }
                 }
@@ -382,7 +382,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
             title = { Text(stringResource(R.string.finish_reset)) },
             text = { Text(stringResource(R.string.reset_confirmation)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.finishReset(androidx.compose.ui.platform.LocalContext.current) }) {
+                TextButton(onClick = { viewModel.finishReset(context) }) {
                     Text("Confirm")
                 }
             },
@@ -456,7 +456,7 @@ fun AddSaleDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 12.dp))
+                Spacer(Modifier.padding(top = 12.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     androidx.compose.material3.OutlinedTextField(
                         value = quantity,
@@ -484,4 +484,12 @@ fun AddSaleDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+private fun openXlsx(context: Context, uri: Uri) {
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(intent)
 }

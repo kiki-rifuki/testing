@@ -28,7 +28,7 @@ object ExcelExporter {
         // Header style
         val headerStyle = workbook.createCellStyle()
         val headerFont = workbook.createFont()
-        headerFont.isBold = true
+        headerFont.setBold(true)
         headerFont.fontHeightInPoints = 12
         headerStyle.setFont(headerFont)
         headerStyle.alignment = HorizontalAlignment.CENTER
@@ -85,7 +85,7 @@ object ExcelExporter {
         val totalStyle = workbook.createCellStyle().apply {
             cloneStyleFrom(currencyStyle)
             val font = workbook.createFont()
-            font.isBold = true
+            font.setBold(true)
             setFont(font)
         }
         totalValueCell.cellStyle = totalStyle
