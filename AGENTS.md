@@ -1,54 +1,37 @@
 # AGENTS.md
 
-Status: Android project initialized with Kotlin, Jetpack Compose, Material 3, Room, and Apache POI. Gradle wrapper configured.
+Android app "Sales Tracker": Kotlin + Jetpack Compose (Material 3), Room, Apache POI XLSX export.
+`minSdk 29`, `compileSdk`/`targetSdk 34`, JDK 17, Gradle 8.5.
 
-## Stack (confirmed)
-- Language: Kotlin
-- UI: Jetpack Compose with Material 3 (Expressive components available via material3 1.3+)
-- Minimum SDK: Android 10 (API 29)
-- Build tool: Gradle 8.5 (wrapper included)
-- Dependencies: Room 2.6.1 (KSP), Apache POI 5.3.0 for XLSX export
+## Build happens only in GitHub Actions
+This Termux environment has no JDK/Gradle/Android SDK. Never claim a build passes without a green CI run on `origin/main` (repo `kiki-rifuki/testing`; `gh` is authenticated here).
+- Trigger: push to `main` (workflow `.github/workflows/android-ci.yml`).
+- Check: `gh run list --limit 1`, `gh run watch <id> --exit-status`, `gh run view <id> --log-failed`.
+- Jobs: `Build & Test` (`assembleDebug`, `test`) and `Lint` (`lintDebug`).
+- CI installs the Android SDK manually from the commandlinetools zip; `android-actions/setup-android` / `actions/setup-android` failed on this repo, don't switch back.
 
-## Project structure
-```
-app/
-├── build.gradle.kts          # Module config (compose, room, poi, etc.)
-├── proguard-rules.pro        # POI + Room rules
-├── src/main/
-│   ├── AndroidManifest.xml
-│   ├── java/com/example/salestracker/
-│   │   ├── SalesTrackerApplication.kt
-│   │   ├── data/
-│   │   │   ├── Sale.kt                 # Entity: itemName, quantity, price, date, total
-│   │   │   ├── SaleDao.kt              # Room DAO with date-range queries
-│   │   │   ├── SalesDatabase.kt        # Room database (singleton)
-│   │   │   ├── SaleRepository.kt       # Repository exposing Flows
-│   │   │   └── SaleRepositoryProvider.kt
-│   │   ├── util/
-│   │   │   └── ExcelExporter.kt        # POI export to MediaStore (Documents/SalesTracker)
-│   │   └── ui/
-│   │       ├── SalesViewModel.kt       # State, date-range filtering, export/reset logic
-│   │       └── MainActivity.kt         # Compose UI + FAB for adding sales
-│   └── res/
-│       ├── values/strings.xml, colors.xml, themes.xml
-│       └── xml/file_paths.xml, data_extraction_rules.xml, backup_rules.xml
-```
+## Verified toolchain gotchas
+- `gradle/wrapper/gradle-wrapper.jar` is committed and required (`.gitignore` re-includes it; there is a second `*.jar` rule to watch for). Keep the official `gradlew`/`gradlew.bat`; the hand-written one failed in CI with `Could not find or load main class "-Xmx64m"`.
+- Kotlin 2.0.0 uses the `org.jetbrains.kotlin.plugin.compose` plugin (declared in root and app `build.gradle.kts`). Do not set `composeOptions.kotlinCompilerExtensionVersion`.
+- KSP version must match Kotlin exactly: `2.0.0-1.0.24`. Other suffix versions (`1.0.14`, etc.) do not exist and fail plugin resolution.
+- Compose BOM 2024.10.00; icons come from `androidx.compose.material:material-icons-core` (`androidx.compose.material.icons.*`, not `material3.icons`).
+- `LocalContext.current` only works in composable bodies; capture it and pass/use in `LaunchedEffect`/click lambdas.
+- No Hilt/Koin, no version catalog, no test sources (`app/src/test`, `androidTest` absent; `./gradlew test` is a no-op).
 
-## Key conventions
-- **Single source of truth**: `Sale` entity in `data/`; all queries via `SaleDao` → `SaleRepository` → `SalesViewModel`.
-- **Export + Reset atomic**: `finishReset()` exports all sales to XLSX via `ExcelExporter`, then `deleteAll()` — UI confirms before proceeding.
-- **Date range**: Stored as ISO strings (`yyyy-MM-dd`); DAO uses `BETWEEN` for filtering.
-- **Totals**: Computed in DAO (`SUM(quantity * price)`) and exposed as `Flow<Double>`; per-export total shown in snackbar and XLSX.
-- **File output**: Exports saved to `MediaStore` under `Documents/SalesTracker/`; snackbar "Open" action launches system viewer.
+## Structure (`com.example.salestracker`)
+- `SalesTrackerApplication.kt` — Application class referenced in manifest.
+- `data/Sale.kt` — Room entity (`items`: itemName, quantity, price, date as ISO `yyyy-MM-dd`, computed `total = quantity * price`).
+- `data/SaleDao.kt` — date-range queries (`BETWEEN`), `SUM(quantity * price)` totals as `Flow<Double?>`, `deleteAll()`.
+- `data/SalesDatabase.kt` — singleton Room DB `salestracker.db`.
+- `data/SaleRepository.kt` — `SaleRepository` and `SaleRepositoryProvider` (both classes live here; no separate provider file).
+- `util/ExcelExporter.kt` — POI `XSSFWorkbook` written to MediaStore `Documents/SalesTracker/` via `MediaStore.Files.getContentUri("external")`; returns the `Uri`.
+- `ui/SalesViewModel.kt` — date range state (`StateFlow`), `flatMapLatest` over repository flows, export/reset `sealed interface` statuses.
+- `ui/MainActivity.kt` — `ComponentActivity` in package `.ui` (manifest uses `.ui.MainActivity`); Compose UI, date pickers, add-sale dialog, snackbars, FAB.
+- `res/values/themes.xml` — plain `android:Theme.Material.Light.NoActionBar`; Material 3 theme is applied in Compose (`MaterialTheme`), not XML.
+- `res/drawable/ic_launcher.xml` — vector launcher icon (no mipmaps).
 
-## Build / run
-- `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
-- `./gradlew installDebug` (requires connected device/emulator)
-- No local SDK in this environment; build must run where Android SDK is present.
-
-## Testing
-- Unit tests: `./gradlew test`
-- Instrumented: `./gradlew connectedAndroidTest` (needs device)
-
-## Omitted / future
-- CI workflow, lint rules, version catalog, Hilt/Koin DI, pagination for large lists, unit tests for ViewModel/DAO.
+## Conventions to preserve
+- Finish/Reset must export all sales to XLSX first and only delete rows if export succeeded (`SalesViewModel.finishReset`), after UI confirmation.
+- Dates are ISO strings in DB; DAO compares with `BETWEEN`; dates changed in UI rebind the queries via `flatMapLatest`.
+- Totals are computed in SQL, not in Kotlin; exported sheet includes a TOTAL row and the snackbar reports success.
+- UI never mutates ViewModel state directly; use `SalesViewModel` helpers (`setFromDate`, `clearExportStatus`, etc.).
