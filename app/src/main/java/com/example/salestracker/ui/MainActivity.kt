@@ -321,7 +321,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 Button(
                     onClick = { viewModel.exportSales(context) },
                     modifier = Modifier.weight(1f),
-                    enabled = exportStatus is! SalesViewModel.ExportStatus.Loading
+                    enabled = (exportStatus is! SalesViewModel.ExportStatus.Loading)
                 ) {
                     if (exportStatus is SalesViewModel.ExportStatus.Loading) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -338,7 +338,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
-                    enabled = resetStatus is! SalesViewModel.ResetStatus.Loading
+                    enabled = (resetStatus is! SalesViewModel.ResetStatus.Loading)
                 ) {
                     if (resetStatus is SalesViewModel.ResetStatus.Loading) {
                         CircularProgressIndicator(
