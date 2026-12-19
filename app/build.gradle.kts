@@ -78,8 +78,8 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.3.0")
 
     // File provider for sharing exported files
-    implementation("androidx.core:core:1.15.0")
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core:1.13.1")
+    implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity:1.9.3")
     implementation("androidx.window:window:1.3.0")
 

@@ -33,7 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -326,7 +326,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                     if (exportStatus is SalesViewModel.ExportStatus.Loading) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp))
                     } else {
-                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                        Icon(Icons.Default.Share, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.export))
                     }
