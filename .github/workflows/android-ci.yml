@@ -30,7 +30,9 @@ jobs:
           ndk-version: r27b
           build-tools-version: 34.0.0
           cmake-version: 3.22.1
-          licenses: all
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -88,7 +90,9 @@ jobs:
         with:
           api-level: 34
           build-tools-version: 34.0.0
-          licenses: all
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
