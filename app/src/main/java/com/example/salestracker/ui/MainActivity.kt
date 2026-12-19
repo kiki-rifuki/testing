@@ -57,7 +57,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.example.salestracker.R
 import com.example.salestracker.data.SaleRepositoryProvider
 
@@ -96,14 +97,14 @@ fun SalesScreen(viewModel: SalesViewModel) {
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val filteredSales by viewModel.filteredSales.collectAsStateWithLifecycle()
-    val filteredTotal by viewModel.filteredTotal.collectAsStateWithLifecycle()
-    val grandTotal by viewModel.grandTotal.collectAsStateWithLifecycle()
-    val exportStatus by viewModel.exportStatus.collectAsStateWithLifecycle()
-    val resetStatus by viewModel.resetStatus.collectAsStateWithLifecycle()
-    val showDatePicker by viewModel.showDatePicker.collectAsStateWithLifecycle()
-    val fromDate by viewModel.fromDate.collectAsStateWithLifecycle()
-    val toDate by viewModel.toDate.collectAsStateWithLifecycle()
+    val filteredSales by viewModel.filteredSales.collectAsState(initialValue = emptyList<com.example.salestracker.data.Sale>())
+    val filteredTotal by viewModel.filteredTotal.collectAsState(initialValue = 0.0)
+    val grandTotal by viewModel.grandTotal.collectAsState(initialValue = 0.0)
+    val exportStatus by viewModel.exportStatus.collectAsState(initialValue = SalesViewModel.ExportStatus.Idle)
+    val resetStatus by viewModel.resetStatus.collectAsState(initialValue = SalesViewModel.ResetStatus.Idle)
+    val showDatePicker by viewModel.showDatePicker.collectAsState(initialValue = null)
+    val fromDate by viewModel.fromDate.collectAsState(initialValue = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE))
+    val toDate by viewModel.toDate.collectAsState(initialValue = LocalDate.now().format(DateTimeFormatter.ISO_DATE))
 
     val context = LocalContext.current
 
@@ -464,7 +465,7 @@ fun AddSaleDialog(
                         label = { Text("Quantity") },
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                         singleLine = true,
-                        keyboardOptions = androidx.compose.ui.text.input.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     androidx.compose.material3.OutlinedTextField(
                         value = price,
@@ -472,7 +473,7 @@ fun AddSaleDialog(
                         label = { Text("Price") },
                         modifier = Modifier.weight(1f).padding(start = 8.dp),
                         singleLine = true,
-                        keyboardOptions = androidx.compose.ui.text.input.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
             }
