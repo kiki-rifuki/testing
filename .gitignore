@@ -39,7 +39,6 @@ build/
 *.so
 *.dex
 *.class
-*.jar
 
 # Local configuration file (sdk path, etc)
 local.properties
