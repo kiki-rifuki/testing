@@ -104,8 +104,8 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
     sealed interface ResetStatus {
         data class Success(val uri: android.net.Uri) : ResetStatus
         data class Error(val message: String) : ResetStatus
-        object Loading : ExportStatus
-        object Idle : ExportStatus
+        object Loading : ResetStatus
+        object Idle : ResetStatus
     }
 
     enum class DatePickerType { From, To }

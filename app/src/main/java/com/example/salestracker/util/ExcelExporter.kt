@@ -82,13 +82,13 @@ object ExcelExporter {
         totalLabelCell.cellStyle = headerStyle
         val totalValueCell = totalRow.createCell(4)
         totalValueCell.setCellValue(total)
-        totalValueCell.cellStyle = headerStyle
-        totalValueCell.cellStyle = workbook.createCellStyle().apply {
+        val totalStyle = workbook.createCellStyle().apply {
             cloneStyleFrom(currencyStyle)
             val font = workbook.createFont()
             font.isBold = true
             setFont(font)
         }
+        totalValueCell.cellStyle = totalStyle
 
         // Auto-size columns
         (0..4).forEach { sheet.autoSizeColumn(it) }
