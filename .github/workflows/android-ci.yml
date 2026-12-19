@@ -24,11 +24,17 @@ jobs:
           cache: 'gradle'
 
       - name: Set up Android SDK
-        uses: actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
           api-level: 34
           build-tools-version: 34.0.0
-          licenses: all
+          cmdline-tools-version: latest
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.workspace }}/android-sdk
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -82,11 +88,17 @@ jobs:
           cache: 'gradle'
 
       - name: Set up Android SDK
-        uses: actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
           api-level: 34
           build-tools-version: 34.0.0
-          licenses: all
+          cmdline-tools-version: latest
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.workspace }}/android-sdk
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
