@@ -48,4 +48,4 @@ This Termux environment has no JDK/Gradle/Android SDK. Never claim a build passe
 - `showResetDialog` state lives in `MainActivity` composable, not in ViewModel.
 
 ## Last verified CI state
-- Commit `16e0420` (`fix: lintOptions DSL syntax with double-quoted strings`), run `50611919863`: both jobs **success**. Includes export/reset crash fix, lint fixes, and `.lint/` in `.gitignore`.
+- Commit `7322c84`, run `50697534249`: both jobs **success**. UI redesign buildable; APK artifact `app-debug-apk` uploaded per run.
