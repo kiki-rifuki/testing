@@ -93,8 +93,12 @@ object ExcelExporter {
         }
         totalValueCell.cellStyle = totalStyle
 
-        // Auto-size columns
-        (0..4).forEach { sheet.autoSizeColumn(it) }
+        // Fixed column widths (autoSizeColumn needs java.awt, unavailable on Android)
+        sheet.setColumnWidth(0, 3000)
+        sheet.setColumnWidth(1, 800)
+        sheet.setColumnWidth(2, 1500)
+        sheet.setColumnWidth(3, 1200)
+        sheet.setColumnWidth(4, 1500)
 
         // Save to app-specific external files dir — works on Android 12L without extra permissions
         val documentsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
