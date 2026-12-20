@@ -20,7 +20,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SalesViewModel(private val repository: SaleRepository, private val context: Context) {
+class SalesViewModel(private val repository: SaleRepository, private val context: Context) : ViewModel() {
 
     private val prefs = context.getSharedPreferences("salestracker_prefs", Context.MODE_PRIVATE)
 
