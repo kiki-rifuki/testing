@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.fadeIn
+import androidx.compose.animation.core.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,10 +25,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.lazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -38,13 +42,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Chip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -130,7 +134,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
     val grandTotal by viewModel.grandTotal.collectAsState(initial = 0.0)
 
     LaunchedEffect(viewModel.uiState.exportStatus) {
-        when (val status = viewModel.uiState.exportStatus) {
+        when (val status = viewModel.uiState.value.exportStatus) {
             is SalesViewModel.ExportStatus.Success -> {
                 val result = snackbarHostState.showSnackbar(
                     message = stringResource(R.string.export_success),
@@ -149,7 +153,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
     }
 
     LaunchedEffect(viewModel.uiState.resetStatus) {
-        when (val status = viewModel.uiState.resetStatus) {
+        when (val status = viewModel.uiState.value.resetStatus) {
             is SalesViewModel.ResetStatus.Success -> {
                 val result = snackbarHostState.showSnackbar(
                     message = stringResource(R.string.reset_complete),
@@ -189,9 +193,9 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 actions = {
                     IconButton(
                         onClick = { viewModel.exportSales() },
-                        enabled = viewModel.uiState.exportStatus !is SalesViewModel.ExportStatus.Loading
+                        enabled = viewModel.uiState.value.exportStatus !is SalesViewModel.ExportStatus.Loading
                     ) {
-                        if (viewModel.uiState.exportStatus is SalesViewModel.ExportStatus.Loading) {
+                        if (viewModel.uiState.value.exportStatus is SalesViewModel.ExportStatus.Loading) {
                             CircularProgressIndicator(modifier = androidx.compose.foundation.layout.size(20.dp))
                         } else {
                             Icon(Icons.Default.Share, contentDescription = "Export")
@@ -199,12 +203,12 @@ fun SalesScreen(viewModel: SalesViewModel) {
                     }
                     IconButton(
                         onClick = { viewModel.finishReset() },
-                        enabled = viewModel.uiState.resetStatus !is SalesViewModel.ResetStatus.Loading,
+                        enabled = viewModel.uiState.value.resetStatus !is SalesViewModel.ResetStatus.Loading,
                         colors = IconButtonDefaults.colors(
                             contentColor = MaterialTheme.colorScheme.errorContainer
                         )
                     ) {
-                        if (viewModel.uiState.resetStatus is SalesViewModel.ResetStatus.Loading) {
+                        if (viewModel.uiState.value.resetStatus is SalesViewModel.ResetStatus.Loading) {
                             CircularProgressIndicator(modifier = androidx.compose.foundation.layout.size(20.dp))
                         } else {
                             Icon(Icons.Default.Refresh, contentDescription = "Finish / Reset")
@@ -241,8 +245,8 @@ fun SalesScreen(viewModel: SalesViewModel) {
             DateFilterGroup(
                 fromDate = uiState.fromDate,
                 toDate = uiState.toDate,
-                onFromDateClick = { viewModel.showFromDatePicker() },
-                onToDateClick = { viewModel.showToDatePicker() }
+                onFromDateClick = { viewModel.setFromDate(savedFromDate) },
+                onToDateClick = { viewModel.setToDate(savedToDate) }
             )
 
             Row(
@@ -380,14 +384,15 @@ fun FilterChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Chip(
+    TextButton(
         onClick = onClick,
-        selected = selected,
-        colors = ChipDefaults.colors(
+        modifier = Modifier.padding(4.dp),
+        colors = ButtonDefaults.textButtonColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
-        ),
-        label = { Text(text) }
-    )
+        )
+    ) {
+        Text(text)
+    }
 }
 
 @Composable
