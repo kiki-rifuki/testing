@@ -22,7 +22,10 @@ This Termux environment has no JDK/Gradle/Android SDK. Never claim a build passe
 - `LocalContext.current` only works in composable bodies; capture it and pass/use in `LaunchedEffect`/click lambdas.
 - `collectAsState(initial = ...)` uses `initial`, not `initialValue`.
 - `!(x is T)` works; `x is! T` fails to parse on this Kotlin version.
-- `lint` block in `app/build.gradle.kts` uses `lint { disable("...") }` (Kotlin DSL), not `lintOptions`. Suppresses `GradleDependency`, `TrustAllX509TrustManager` (Apache POI JAR), `UnusedResources`.
+- `lint` block in `app/build.gradle.kts` uses `lint { disable("...") }` (Kotlin DSL). Suppresses `GradleDependency`, `TrustAllX509TrustManager` (Apache POI JAR), `UnusedResources`.
+- `openXlsx` guards against `ActivityNotFoundException` (no viewer app installed).
+- `addSale`, `exportSales`, and `finishReset` all catch exceptions in their coroutines and surface errors as status states instead of crashing.
+- No test source files exist (`app/src/test`, `app/src/androidTest` absent); `finishReset` deletes all user data with zero test coverage.
 - No Hilt/Koin, no version catalog.
 
 ## Structure (`com.example.salestracker`)
