@@ -2,6 +2,7 @@ package com.example.salestracker.ui
 
 import android.app.DatePickerDialog
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -11,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,9 +36,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Chip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -92,11 +98,48 @@ class SalesViewModelFactory(private val context: Context) : androidx.lifecycle.V
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SalesScreen(viewModel: SalesViewModel) {
+    val context = LocalContext.current
+    val prefs: SharedPreferences = context.getSharedPreferences("salestracker_prefs", Context.MODE_PRIVATE)
+
+    // Load saved date range on first composition
+    val savedFromDate by remember { mutableStateOf(prefs.getString("from_date", LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE)) ?: LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE)) }
+    val savedToDate by remember { mutableStateOf(prefs.getString("to_date", LocalDate.now().format(DateTimeFormatter.ISO_DATE)) ?: LocalDate.now().format(DateTimeFormatter.ISO_DATE)) }
+
+    // Initialize ViewModel dates from saved prefs
+    LaunchedEffect(savedFromDate, savedToDate) {
+        viewModel.setFromDate(savedFromDate)
+        viewModel.setToDate(savedToDate)
+    }
+
+    // Save dates whenever they change
+    LaunchedEffect(viewModel.fromDate, viewModel.toDate) {
+        prefs.edit()
+            .putString("from_date", viewModel.fromDate.value)
+            .putString("to_date", viewModel.toDate.value)
+            .apply()
+    }
+
     var showAddSaleDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
     var newItemName by remember { mutableStateOf("") }
     var newQuantity by remember { mutableStateOf("") }
     var newPrice by remember { mutableStateOf("") }
+
+    // Recent items for quick selection
+    val recentItems by remember {
+        mutableStateOf(
+            prefs.getString("recent_items", "")?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
+        )
+    }
+
+    // Save recent items when they change
+    var recentItemsSaveTrigger by remember { mutableStateOf(0) }
+    LaunchedEffect(recentItems) {
+        prefs.edit()
+            .putString("recent_items", recentItems.joinToString(","))
+            .apply()
+        recentItemsSaveTrigger = recentItemsSaveTrigger + 1
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -281,7 +324,9 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(filteredSales) { sale ->
-                            SaleItemRow(sale = sale)
+                            SaleItemRow(sale) { id ->
+                                viewModel.deleteSale(id)
+                            }
                         }
                     }
                 }
@@ -364,7 +409,15 @@ fun SalesScreen(viewModel: SalesViewModel) {
         AddSaleDialog(
             onDismiss = { showAddSaleDialog = false },
             onConfirm = {
+                if (newItemName.isBlank()) {
+                    snackbarHostState.showSnackbar(message = "Item name cannot be empty")
+                    return@onConfirm
+                }
                 viewModel.addSale(newItemName, newQuantity.toIntOrNull() ?: 0, newPrice.toDoubleOrNull() ?: 0.0)
+                // Add to recent items
+                if (!recentItems.contains(newItemName)) {
+                    recentItems = (recentItems + newItemName).takeLast(10)
+                }
                 newItemName = ""
                 newQuantity = ""
                 newPrice = ""
@@ -375,7 +428,9 @@ fun SalesScreen(viewModel: SalesViewModel) {
             quantity = newQuantity,
             onQuantityChange = { newQuantity = it },
             price = newPrice,
-            onPriceChange = { newPrice = it }
+            onPriceChange = { newPrice = it },
+            recentItems = recentItems,
+            onRecentItemClick = { item -> newItemName = item }
         )
     }
 
@@ -400,7 +455,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
 }
 
 @Composable
-fun SaleItemRow(sale: com.example.salestracker.data.Sale) {
+fun SaleItemRow(sale: com.example.salestracker.data.Sale, onDelete: (Long) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -427,12 +482,20 @@ fun SaleItemRow(sale: com.example.salestracker.data.Sale) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                text = formatRupiah(sale.total),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text(
+                    text = formatRupiah(sale.total),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                IconButton(onClick = { onDelete(sale.id) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                }
+            }
         }
     }
 }
@@ -446,7 +509,9 @@ fun AddSaleDialog(
     quantity: String,
     onQuantityChange: (String) -> Unit,
     price: String,
-    onPriceChange: (String) -> Unit
+    onPriceChange: (String) -> Unit,
+    recentItems: List<String> = emptyList(),
+    onRecentItemClick: (String) -> Unit = {}
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -460,6 +525,28 @@ fun AddSaleDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
+                if (recentItems.isNotEmpty()) {
+                    Spacer(Modifier.padding(top = 8.dp))
+                    Text(
+                        text = "Recent items",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.padding(top = 4.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        recentItems.forEach { item ->
+                            Chip(
+                                onClick = { onRecentItemClick(item) },
+                                label = { Text(item) }
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.padding(top = 12.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     androidx.compose.material3.OutlinedTextField(
@@ -499,5 +586,7 @@ private fun openXlsx(context: Context, uri: Uri) {
 }
 
 private fun formatRupiah(amount: Double): String {
-    return NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+    val rounded = Math.ceil(amount)
+    val nf = NumberFormat.getIntegerInstance(Locale("id", "ID"))
+    return "Rp ${nf.format(rounded.toLong())}"
 }

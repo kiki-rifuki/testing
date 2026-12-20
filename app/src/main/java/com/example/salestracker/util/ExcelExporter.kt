@@ -36,10 +36,10 @@ object ExcelExporter {
         headerStyle.setFont(headerFont)
         headerStyle.alignment = HorizontalAlignment.CENTER
 
-        // Currency style — Indonesian Rupiah
+        // Currency style — Indonesian Rupiah (whole numbers, no decimals)
         val currencyStyle = workbook.createCellStyle()
         val dataFormat = workbook.createDataFormat()
-        currencyStyle.setDataFormat(dataFormat.getFormat("\"Rp\" #,##0.00"))
+        currencyStyle.setDataFormat(dataFormat.getFormat("\"Rp\" #,##0"))
 
         // Title row
         val titleRow = sheet.createRow(0)

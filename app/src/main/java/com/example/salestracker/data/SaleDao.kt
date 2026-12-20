@@ -18,6 +18,9 @@ interface SaleDao {
     @Query("SELECT * FROM sales WHERE date BETWEEN :fromDate AND :toDate ORDER BY date DESC, id DESC")
     fun getSalesByDateRange(fromDate: String, toDate: String): Flow<List<Sale>>
 
+    @Query("DELETE FROM sales WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM sales")
     suspend fun deleteAll()
 

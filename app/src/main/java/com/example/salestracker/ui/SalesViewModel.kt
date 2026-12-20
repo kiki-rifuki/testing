@@ -115,6 +115,16 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
         }
     }
 
+    fun deleteSale(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.deleteById(id)
+            } catch (e: Throwable) {
+                // Delete failure surfaces as a silent no-op
+            }
+        }
+    }
+
     sealed interface ExportStatus {
         data class Success(val uri: android.net.Uri) : ExportStatus
         data class Error(val message: String) : ExportStatus

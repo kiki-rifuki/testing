@@ -18,6 +18,8 @@ class SaleRepository(private val dao: SaleDao) {
     val grandTotal: Flow<Double> = dao.getGrandTotal().map { it ?: 0.0 }
 
     suspend fun deleteAll() = dao.deleteAll()
+
+    suspend fun deleteById(id: Long) = dao.deleteById(id)
 }
 
 class SaleRepositoryProvider {
