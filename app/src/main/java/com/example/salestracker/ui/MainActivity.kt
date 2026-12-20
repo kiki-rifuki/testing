@@ -59,6 +59,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,22 +126,21 @@ fun SalesScreen(viewModel: SalesViewModel) {
     var newPrice by remember { mutableStateOf("") }
 
     // Recent items for quick selection
-    val recentItems by remember {
+    var recentItems by remember {
         mutableStateOf(
             prefs.getString("recent_items", "")?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
         )
     }
 
     // Save recent items when they change
-    var recentItemsSaveTrigger by remember { mutableStateOf(0) }
     LaunchedEffect(recentItems) {
         prefs.edit()
             .putString("recent_items", recentItems.joinToString(","))
             .apply()
-        recentItemsSaveTrigger = recentItemsSaveTrigger + 1
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
 
     val filteredSales by viewModel.filteredSales.collectAsState(initial = emptyList<com.example.salestracker.data.Sale>())
     val filteredTotal by viewModel.filteredTotal.collectAsState(initial = 0.0)
@@ -150,8 +150,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
     val showDatePicker by viewModel.showDatePicker.collectAsState(initial = null)
     val fromDate by viewModel.fromDate.collectAsState(initial = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE))
     val toDate by viewModel.toDate.collectAsState(initial = LocalDate.now().format(DateTimeFormatter.ISO_DATE))
-
-    val context = LocalContext.current
 
     // Handle export status
     LaunchedEffect(exportStatus) {
@@ -409,18 +407,20 @@ fun SalesScreen(viewModel: SalesViewModel) {
             onDismiss = { showAddSaleDialog = false },
             onConfirm = {
                 if (newItemName.isBlank()) {
-                    snackbarHostState.showSnackbar(message = "Item name cannot be empty")
-                    return@onConfirm
+                    snackbarScope.launch {
+                        snackbarHostState.showSnackbar(message = "Item name cannot be empty")
+                    }
+                } else {
+                    viewModel.addSale(newItemName, newQuantity.toIntOrNull() ?: 0, newPrice.toDoubleOrNull() ?: 0.0)
+                    // Add to recent items
+                    if (!recentItems.value.contains(newItemName)) {
+                        recentItems.value = (recentItems.value + newItemName).takeLast(10)
+                    }
+                    newItemName = ""
+                    newQuantity = ""
+                    newPrice = ""
+                    showAddSaleDialog = false
                 }
-                viewModel.addSale(newItemName, newQuantity.toIntOrNull() ?: 0, newPrice.toDoubleOrNull() ?: 0.0)
-                // Add to recent items
-                if (!recentItems.contains(newItemName)) {
-                    recentItems = (recentItems + newItemName).takeLast(10)
-                }
-                newItemName = ""
-                newQuantity = ""
-                newPrice = ""
-                showAddSaleDialog = false
             },
             itemName = newItemName,
             onItemNameChange = { newItemName = it },
