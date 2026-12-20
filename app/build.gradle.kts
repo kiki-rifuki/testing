@@ -43,10 +43,10 @@ android {
         }
     }
 
-    lintOptions {
-        disable 'GradleDependency'
-        disable 'TrustAllX509TrustManager'
-        disable 'UnusedResources'
+    lint {
+        disable("GradleDependency")
+        disable("TrustAllX509TrustManager")
+        disable("UnusedResources")
     }
 }
 
