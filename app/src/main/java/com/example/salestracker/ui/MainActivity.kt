@@ -100,14 +100,14 @@ fun SalesScreen(viewModel: SalesViewModel) {
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val filteredSales by viewModel.filteredSales.collectAsState(initialValue = emptyList<com.example.salestracker.data.Sale>())
-    val filteredTotal by viewModel.filteredTotal.collectAsState(initialValue = 0.0)
-    val grandTotal by viewModel.grandTotal.collectAsState(initialValue = 0.0)
-    val exportStatus by viewModel.exportStatus.collectAsState(initialValue = SalesViewModel.ExportStatus.Idle)
-    val resetStatus by viewModel.resetStatus.collectAsState(initialValue = SalesViewModel.ResetStatus.Idle)
-    val showDatePicker by viewModel.showDatePicker.collectAsState(initialValue = null)
-    val fromDate by viewModel.fromDate.collectAsState(initialValue = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE))
-    val toDate by viewModel.toDate.collectAsState(initialValue = LocalDate.now().format(DateTimeFormatter.ISO_DATE))
+    val filteredSales by viewModel.filteredSales.collectAsState(initial = emptyList<com.example.salestracker.data.Sale>())
+    val filteredTotal by viewModel.filteredTotal.collectAsState(initial = 0.0)
+    val grandTotal by viewModel.grandTotal.collectAsState(initial = 0.0)
+    val exportStatus by viewModel.exportStatus.collectAsState(initial = SalesViewModel.ExportStatus.Idle)
+    val resetStatus by viewModel.resetStatus.collectAsState(initial = SalesViewModel.ResetStatus.Idle)
+    val showDatePicker by viewModel.showDatePicker.collectAsState(initial = null)
+    val fromDate by viewModel.fromDate.collectAsState(initial = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE))
+    val toDate by viewModel.toDate.collectAsState(initial = LocalDate.now().format(DateTimeFormatter.ISO_DATE))
 
     val context = LocalContext.current
 
