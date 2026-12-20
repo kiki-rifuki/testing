@@ -2,21 +2,21 @@ package com.example.salestracker.ui
 
 import android.app.DatePickerDialog
 import android.content.Context
-import android.content.SharedPreferences
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.fadeIn
-import androidx.compose.animation.core.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,20 +25,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.lazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,14 +49,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -62,45 +64,57 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import com.example.salestracker.R
+import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SaleRepositoryProvider
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
-    private val viewModel: SalesViewModel by viewModels(
-        factoryProducer = { SalesViewModelFactory(this) }
-    )
+    private val viewModel: SalesViewModel by viewModels {
+        SalesViewModelFactory(applicationContext)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            val context = LocalContext.current
+            val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                dynamicLightColorScheme(context)
+            } else {
+                lightColorScheme()
+            }
+            MaterialTheme(colorScheme = colorScheme) {
                 SalesScreen(viewModel = viewModel)
             }
         }
     }
 }
 
-class SalesViewModelFactory(private val context: Context) : androidx.lifecycle.ViewModelProvider.Factory {
-    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+class SalesViewModelFactory(private val context: Context) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
         val repository = SaleRepositoryProvider().getRepository(context)
         return SalesViewModel(repository, context) as T
     }
@@ -110,74 +124,51 @@ class SalesViewModelFactory(private val context: Context) : androidx.lifecycle.V
 @Composable
 fun SalesScreen(viewModel: SalesViewModel) {
     val context = LocalContext.current
-    val prefs: SharedPreferences = context.getSharedPreferences("salestracker_prefs", Context.MODE_PRIVATE)
     val snackbarHostState = remember { SnackbarHostState() }
-    val snackbarScope = rememberCoroutineScope()
-    val lazyListState = rememberLazyListState()
-
-    val savedFromDate by remember { mutableStateOf(prefs.getString("from_date", "") ?: "") }
-    val savedToDate by remember { mutableStateOf(prefs.getString("to_date", "") ?: "") }
-
-    LaunchedEffect(savedFromDate, savedToDate) {
-        if (savedFromDate.isNotEmpty()) viewModel.setFromDate(savedFromDate)
-        if (savedToDate.isNotEmpty()) viewModel.setToDate(savedToDate)
-    }
-
-    LaunchedEffect(viewModel.uiState) {
-        prefs.edit()
-            .putString("from_date", viewModel.uiState.value.fromDate)
-            .putString("to_date", viewModel.uiState.value.toDate)
-            .apply()
-    }
+    val listState = rememberLazyListState()
 
     val uiState by viewModel.uiState.collectAsState()
-    val filteredSales by viewModel.filteredSales.collectAsState(initial = emptyList())
-    val filteredTotal by viewModel.filteredTotal.collectAsState(initial = 0.0)
+    val sales by viewModel.filteredSales.collectAsState(initial = emptyList())
+    val total by viewModel.filteredTotal.collectAsState(initial = 0.0)
     val grandTotal by viewModel.grandTotal.collectAsState(initial = 0.0)
+    val allSales by viewModel.allSales.collectAsState(initial = emptyList())
 
-    LaunchedEffect(viewModel.uiState.exportStatus) {
-        when (val status = viewModel.uiState.value.exportStatus) {
+    var showAddSheet by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    val exportSuccess = stringResource(R.string.export_success)
+    val resetComplete = stringResource(R.string.reset_complete)
+    val openLabel = stringResource(R.string.open)
+
+    LaunchedEffect(uiState.exportStatus) {
+        when (val status = uiState.exportStatus) {
             is SalesViewModel.ExportStatus.Success -> {
-                val result = snackbarHostState.showSnackbar(
-                    message = stringResource(R.string.export_success),
-                    actionLabel = stringResource(R.string.open),
-                    duration = androidx.compose.material3.SnackbarDuration.Long
-                )
+                val result = snackbarHostState.showSnackbar(exportSuccess, openLabel, duration = SnackbarDuration.Long)
                 if (result == SnackbarResult.ActionPerformed) openXlsx(context, status.uri)
-                viewModel.uiState.value = viewModel.uiState.value.copy(exportStatus = SalesViewModel.ExportStatus.Idle)
+                viewModel.clearExportStatus()
             }
             is SalesViewModel.ExportStatus.Error -> {
-                snackbarHostState.showSnackbar(message = status.message)
-                viewModel.uiState.value = viewModel.uiState.value.copy(exportStatus = SalesViewModel.ExportStatus.Idle)
+                snackbarHostState.showSnackbar(status.message)
+                viewModel.clearExportStatus()
             }
-            else -> {}
+            else -> Unit
         }
     }
 
-    LaunchedEffect(viewModel.uiState.resetStatus) {
-        when (val status = viewModel.uiState.value.resetStatus) {
+    LaunchedEffect(uiState.resetStatus) {
+        when (val status = uiState.resetStatus) {
             is SalesViewModel.ResetStatus.Success -> {
-                val result = snackbarHostState.showSnackbar(
-                    message = stringResource(R.string.reset_complete),
-                    actionLabel = stringResource(R.string.open),
-                    duration = androidx.compose.material3.SnackbarDuration.Long
-                )
+                val result = snackbarHostState.showSnackbar(resetComplete, openLabel, duration = SnackbarDuration.Long)
                 if (result == SnackbarResult.ActionPerformed) openXlsx(context, status.uri)
-                viewModel.uiState.value = viewModel.uiState.value.copy(resetStatus = SalesViewModel.ResetStatus.Idle)
+                viewModel.clearResetStatus()
             }
             is SalesViewModel.ResetStatus.Error -> {
-                snackbarHostState.showSnackbar(message = status.message)
-                viewModel.uiState.value = viewModel.uiState.value.copy(resetStatus = SalesViewModel.ResetStatus.Idle)
+                snackbarHostState.showSnackbar(status.message)
+                viewModel.clearResetStatus()
             }
-            else -> {}
+            else -> Unit
         }
     }
-
-    val recentItems = viewModel.uiState.recentItems
-    var showAddSaleSheet by remember { mutableStateOf(false) }
-    var newItemName by remember { mutableStateOf("") }
-    var newQuantity by remember { mutableStateOf("") }
-    var newPrice by remember { mutableStateOf("") }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -186,34 +177,32 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 title = {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
                 },
-                colors = TopAppBarDefaults.smallTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
                 actions = {
                     IconButton(
-                        onClick = { viewModel.exportSales() },
-                        enabled = viewModel.uiState.value.exportStatus !is SalesViewModel.ExportStatus.Loading
+                        onClick = viewModel::exportSales,
+                        enabled = uiState.exportStatus !is SalesViewModel.ExportStatus.Loading
                     ) {
-                        if (viewModel.uiState.value.exportStatus is SalesViewModel.ExportStatus.Loading) {
-                            CircularProgressIndicator(modifier = androidx.compose.foundation.layout.size(20.dp))
+                        if (uiState.exportStatus is SalesViewModel.ExportStatus.Loading) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         } else {
-                            Icon(Icons.Default.Share, contentDescription = "Export")
+                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.export))
                         }
                     }
                     IconButton(
-                        onClick = { viewModel.finishReset() },
-                        enabled = viewModel.uiState.value.resetStatus !is SalesViewModel.ResetStatus.Loading,
-                        colors = IconButtonDefaults.colors(
-                            contentColor = MaterialTheme.colorScheme.errorContainer
-                        )
+                        onClick = { showResetDialog = true },
+                        enabled = uiState.resetStatus !is SalesViewModel.ResetStatus.Loading
                     ) {
-                        if (viewModel.uiState.value.resetStatus is SalesViewModel.ResetStatus.Loading) {
-                            CircularProgressIndicator(modifier = androidx.compose.foundation.layout.size(20.dp))
+                        if (uiState.resetStatus is SalesViewModel.ResetStatus.Loading) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = "Finish / Reset")
+                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.finish_reset))
                         }
                     }
                 }
@@ -221,18 +210,16 @@ fun SalesScreen(viewModel: SalesViewModel) {
         },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = lazyListState.firstVisibleItemIndex <= 1,
-                enter = fadeIn(animationSpec = tween(150)),
-                exit = fadeOut(animationSpec = tween(150))
+                visible = listState.firstVisibleItemIndex <= 1,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(150))
             ) {
                 ExtendedFloatingActionButton(
-                    onClick = { showAddSaleSheet = true },
-                    icon = { Icon(Icons.Default.Add, contentDescription = "Add Sale") },
+                    onClick = { showAddSheet = true },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.add_sale)) },
-                    colors = FloatingActionButtonDefaults.extendedFloatingActionButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             }
         },
@@ -241,30 +228,41 @@ fun SalesScreen(viewModel: SalesViewModel) {
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .padding(16.dp)
                 .fillMaxSize()
+                .padding(horizontal = 16.dp)
         ) {
+            Spacer(Modifier.height(8.dp))
+
             DateFilterGroup(
                 fromDate = uiState.fromDate,
                 toDate = uiState.toDate,
-                onFromDateClick = { viewModel.setFromDate(savedFromDate) },
-                onToDateClick = { viewModel.setToDate(savedToDate) }
+                onFromDateClick = {
+                    pickDate(context, uiState.fromDate) { viewModel.setFromDate(it) }
+                },
+                onToDateClick = {
+                    pickDate(context, uiState.toDate) { viewModel.setToDate(it) }
+                }
             )
+
+            Spacer(Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(text = "7 days", selected = false, onClick = {})
-                FilterChip(text = "30 days", selected = false, onClick = {})
-                FilterChip(text = "This month", selected = false, onClick = {})
+                PresetChip("7 days") { setRange(viewModel, 7) }
+                PresetChip("30 days") { setRange(viewModel, 30) }
+                PresetChip("This month") {
+                    viewModel.setFromDate(LocalDate.now().withDayOfMonth(1).format(DateTimeFormatter.ISO_DATE))
+                    viewModel.setToDate(LocalDate.now().format(DateTimeFormatter.ISO_DATE))
+                }
             }
 
             Spacer(Modifier.height(16.dp))
 
             SummaryGroup(
                 totalLabel = stringResource(R.string.total_obtained),
-                totalAmount = formatRupiah(filteredTotal),
+                totalAmount = formatRupiah(total),
                 grandTotalLabel = stringResource(R.string.grand_total),
                 grandTotalAmount = formatRupiah(grandTotal)
             )
@@ -273,15 +271,18 @@ fun SalesScreen(viewModel: SalesViewModel) {
 
             Text(
                 text = stringResource(R.string.sales_list),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(8.dp))
 
-            if (filteredSales.isEmpty()) {
+            if (sales.isEmpty()) {
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
                     EmptyState()
@@ -289,26 +290,69 @@ fun SalesScreen(viewModel: SalesViewModel) {
             } else {
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(bottom = 88.dp + innerPadding.bottom),
-                    state = lazyListState,
+                        .fillMaxWidth()
+                        .weight(1f),
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(
-                        items = filteredSales,
-                        key = { it.id.toString() }
-                    ) { sale ->
-                        SaleItemRow(
-                            sale = sale,
-                            onDelete = { id ->
-                                viewModel.deleteSale(id)
-                            }
-                        )
+                    items(sales, key = { it.id }) { sale ->
+                        SaleItemRow(sale = sale, onDelete = viewModel::deleteSale)
                     }
+                    item { Spacer(Modifier.height(88.dp)) }
                 }
             }
         }
     }
+
+    if (showAddSheet) {
+        AddSaleSheet(
+            onDismiss = { showAddSheet = false },
+            onConfirm = { name, qty, price ->
+                viewModel.addSale(name, qty, price)
+                showAddSheet = false
+            },
+            recentItems = remember(allSales) { allSales.map { it.itemName }.distinct().take(10) }
+        )
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text(stringResource(R.string.finish_reset)) },
+            text = { Text(stringResource(R.string.reset_confirmation)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetDialog = false
+                    viewModel.finishReset()
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+private fun setRange(viewModel: SalesViewModel, days: Long) {
+    viewModel.setFromDate(LocalDate.now().minusDays(days).format(DateTimeFormatter.ISO_DATE))
+    viewModel.setToDate(LocalDate.now().format(DateTimeFormatter.ISO_DATE))
+}
+
+private fun pickDate(context: Context, current: String, onPick: (String) -> Unit) {
+    val date = runCatching { LocalDate.parse(current) }.getOrElse { LocalDate.now() }
+    DatePickerDialog(
+        context,
+        { _, year, month, day ->
+            onPick(LocalDate.of(year, month + 1, day).format(DateTimeFormatter.ISO_DATE))
+        },
+        date.year,
+        date.monthValue - 1,
+        date.dayOfMonth
+    ).show()
 }
 
 @Composable
@@ -318,46 +362,30 @@ fun DateFilterGroup(
     onFromDateClick: () -> Unit,
     onToDateClick: () -> Unit
 ) {
-    ConnectedGroup(
-        leftCorner = RoundedCornerShape(32.dp),
-        rightCorner = RoundedCornerShape(32.dp),
-        touchCornerLeft = RoundedCornerShape(8.dp),
-        touchCornerRight = RoundedCornerShape(8.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(28.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            DateField(
-                label = stringResource(R.string.from_date),
-                value = fromDate,
-                onClick = onFromDateClick,
-                weight = 1f
-            )
-            DateField(
-                label = stringResource(R.string.to_date),
-                value = toDate,
-                onClick = onToDateClick,
-                weight = 1f
-            )
+            DateField(stringResource(R.string.from_date), fromDate, onFromDateClick, Modifier.weight(1f))
+            DateField(stringResource(R.string.to_date), toDate, onToDateClick, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-fun DateField(
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-    weight: Float = 1f
-) {
+fun DateField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .weight(weight)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
@@ -367,30 +395,18 @@ fun DateField(
         Text(
             text = value,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .padding(12.dp)
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
 @Composable
-fun FilterChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+fun PresetChip(text: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.padding(4.dp),
         colors = ButtonDefaults.textButtonColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
         Text(text)
@@ -404,69 +420,51 @@ fun SummaryGroup(
     grandTotalLabel: String,
     grandTotalAmount: String
 ) {
-    ConnectedGroup(
-        leftCorner = RoundedCornerShape(32.dp),
-        rightCorner = RoundedCornerShape(32.dp),
-        touchCornerLeft = RoundedCornerShape(8.dp),
-        touchCornerRight = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
-                shape = RoundedCornerShape(28.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = totalLabel,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = totalAmount,
-                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontFamily = FontFamily.Monospace,
-                        fontFeatureSettings = "tnum"
-                    )
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(28.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = totalLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = totalAmount,
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             }
         }
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Card(
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            shape = RoundedCornerShape(28.dp)
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
-                shape = RoundedCornerShape(28.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = androidx.compose.foundation.layout.Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = grandTotalLabel,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = grandTotalAmount,
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        fontFamily = FontFamily.Monospace,
-                        fontFeatureSettings = "tnum"
-                    )
-                }
+                Text(
+                    text = grandTotalLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = grandTotalAmount,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
         }
     }
@@ -474,20 +472,18 @@ fun SummaryGroup(
 
 @Composable
 fun EmptyState() {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(
-            imageVector = Icons.Default.RemoveShoppingCart,
+            imageVector = Icons.Default.ShoppingCart,
             contentDescription = null,
-            modifier = androidx.compose.foundation.layout.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.no_sales),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(8.dp))
@@ -500,180 +496,137 @@ fun EmptyState() {
 }
 
 @Composable
-fun SaleItemRow(sale: com.example.salestracker.data.Sale, onDelete: (Long) -> Unit) {
-    ConnectedGroup(
-        leftCorner = RoundedCornerShape(32.dp),
-        rightCorner = RoundedCornerShape(32.dp),
-        touchCornerLeft = RoundedCornerShape(8.dp),
-        touchCornerRight = RoundedCornerShape(8.dp)
+fun SaleItemRow(sale: Sale, onDelete: (Long) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp)
     ) {
-        Card(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
-                .padding(vertical = 4.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ),
-            shape = RoundedCornerShape(28.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .clickable(onClick = {}),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.foundation.layout.Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = sale.itemName,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = "Qty: ${sale.quantity}  •  ${sale.date}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        text = formatRupiah(sale.total),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = { onDelete(sale.id) },
-                        colors = IconButtonDefaults.colors(
-                            contentColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete")
-                    }
-                }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = sale.itemName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Qty: ${sale.quantity}  ·  ${sale.date}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = formatRupiah(sale.total),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            IconButton(onClick = { onDelete(sale.id) }) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete ${sale.itemName}",
+                    tint = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSaleSheet(
     onDismiss: () -> Unit,
     onConfirm: (String, Int, Double) -> Unit,
-    itemName: String,
-    onItemNameChange: (String) -> Unit,
-    quantity: String,
-    onQuantityChange: (String) -> Unit,
-    price: String,
-    onPriceChange: (String) -> Unit,
-    recentItems: List<String>,
-    onRecentItemClick: (String) -> Unit
+    recentItems: List<String>
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(28.dp)
-    ) {
+    var itemName by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+
+    val valid = itemName.isNotBlank() &&
+        (quantity.toIntOrNull() ?: 0) > 0 &&
+        (price.toDoubleOrNull() ?: 0.0) > 0.0
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
-                .padding(16.dp)
                 .fillMaxWidth()
-                .heightIn(min = 400.dp)
+                .padding(16.dp)
+                .heightIn(min = 320.dp)
         ) {
             Text(
                 text = stringResource(R.string.add_sale),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = itemName,
-                onValueChange = onItemNameChange,
+                onValueChange = { itemName = it },
                 label = { Text(stringResource(R.string.item_name)) },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                singleLine = true
             )
-            Spacer(Modifier.height(12.dp))
 
             if (recentItems.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.recent_items),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     recentItems.forEach { item ->
-                        TextButton(
-                            onClick = { onRecentItemClick(item) },
-                            modifier = Modifier.padding(4.dp)
-                        ) {
-                            Text(item)
-                        }
+                        PresetChip(item) { itemName = item }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
 
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = quantity,
-                    onValueChange = onQuantityChange,
+                    onValueChange = { quantity = it },
                     label = { Text(stringResource(R.string.quantity)) },
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier.weight(1f),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 OutlinedTextField(
                     value = price,
-                    onValueChange = onPriceChange,
+                    onValueChange = { price = it },
                     label = { Text(stringResource(R.string.price)) },
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    modifier = Modifier.weight(1f),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }
-            Spacer(Modifier.height(16.dp))
 
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(
-                    onClick = { onDismiss() },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
+                TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.cancel))
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
-                        if (itemName.isBlank()) return@Button
-                        onConfirm(itemName, quantity.toIntOrNull() ?: 0, price.toDoubleOrNull() ?: 0.0)
-                        onDismiss()
+                        onConfirm(itemName.trim(), quantity.toInt(), price.toDouble())
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    enabled = valid
                 ) {
                     Text(stringResource(R.string.save))
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -689,25 +642,6 @@ private fun openXlsx(context: Context, uri: Uri) {
 }
 
 private fun formatRupiah(amount: Double): String {
-    val rounded = Math.ceil(amount)
-    val nf = java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID"))
-    return "Rp ${nf.format(rounded.toLong())}"
-}
-
-@Composable
-fun ConnectedGroup(
-    modifier: Modifier = Modifier,
-    leftCorner: Shape = RoundedCornerShape(32.dp),
-    rightCorner: Shape = RoundedCornerShape(32.dp),
-    touchCornerLeft: Shape = RoundedCornerShape(8.dp),
-    touchCornerRight: Shape = RoundedCornerShape(8.dp),
-    gap: Dp = 4.dp,
-    content: @Composable () -> Unit
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(gap)
-    ) {
-        content()
-    }
+    val rounded = Math.ceil(amount).toLong()
+    return "Rp " + java.text.NumberFormat.getIntegerInstance(Locale("id", "ID")).format(rounded)
 }

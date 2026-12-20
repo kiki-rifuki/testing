@@ -1,11 +1,11 @@
 package com.example.salestracker.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SaleRepository
 import com.example.salestracker.util.ExcelExporter
-import android.content.Context
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -21,7 +23,16 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalCoroutinesApi::class)
 class SalesViewModel(private val repository: SaleRepository, private val context: Context) {
 
-    private val _uiState = MutableStateFlow(SalesUiState())
+    private val prefs = context.getSharedPreferences("salestracker_prefs", Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(
+        SalesUiState(
+            fromDate = prefs.getString("from_date", null)
+                ?: LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE),
+            toDate = prefs.getString("to_date", null)
+                ?: LocalDate.now().format(DateTimeFormatter.ISO_DATE)
+        )
+    )
     val uiState = _uiState.asStateFlow()
 
     private val dateRange = combine(
@@ -42,10 +53,12 @@ class SalesViewModel(private val repository: SaleRepository, private val context
 
     fun setFromDate(date: String) {
         _uiState.update { it.copy(fromDate = date) }
+        prefs.edit().putString("from_date", date).apply()
     }
 
     fun setToDate(date: String) {
         _uiState.update { it.copy(toDate = date) }
+        prefs.edit().putString("to_date", date).apply()
     }
 
     fun addSale(itemName: String, quantity: Int, price: Double) {
@@ -58,7 +71,6 @@ class SalesViewModel(private val repository: SaleRepository, private val context
         viewModelScope.launch {
             try {
                 repository.insert(sale)
-                _uiState.update { it.copy(recentItems = (it.recentItems + itemName).distinct().takeLast(10)) }
             } catch (e: Throwable) {
                 // Insert failure surfaces as a silent no-op
             }
@@ -115,6 +127,10 @@ class SalesViewModel(private val repository: SaleRepository, private val context
         }
     }
 
+    fun clearExportStatus() = _uiState.update { it.copy(exportStatus = ExportStatus.Idle) }
+
+    fun clearResetStatus() = _uiState.update { it.copy(resetStatus = ResetStatus.Idle) }
+
     sealed interface ExportStatus {
         data class Success(val uri: android.net.Uri) : ExportStatus
         data class Error(val message: String) : ExportStatus
@@ -130,10 +146,9 @@ class SalesViewModel(private val repository: SaleRepository, private val context
     }
 
     data class SalesUiState(
-        val fromDate: String = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE),
-        val toDate: String = LocalDate.now().format(DateTimeFormatter.ISO_DATE),
+        val fromDate: String = "",
+        val toDate: String = "",
         val exportStatus: ExportStatus = ExportStatus.Idle,
-        val resetStatus: ResetStatus = ResetStatus.Idle,
-        val recentItems: List<String> = emptyList()
+        val resetStatus: ResetStatus = ResetStatus.Idle
     )
 }
