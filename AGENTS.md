@@ -22,6 +22,7 @@ This Termux environment has no JDK/Gradle/Android SDK. Never claim a build passe
 - `LocalContext.current` only works in composable bodies; capture it and pass/use in `LaunchedEffect`/click lambdas.
 - `collectAsState(initial = ...)` uses `initial`, not `initialValue`.
 - `!(x is T)` works; `x is! T` fails to parse on this Kotlin version.
+- `lint` block in `app/build.gradle.kts` uses `lint { disable("...") }` (Kotlin DSL), not `lintOptions`. Suppresses `GradleDependency`, `TrustAllX509TrustManager` (Apache POI JAR), `UnusedResources`.
 - No Hilt/Koin, no version catalog.
 
 ## Structure (`com.example.salestracker`)
@@ -44,4 +45,4 @@ This Termux environment has no JDK/Gradle/Android SDK. Never claim a build passe
 - `showResetDialog` state lives in `MainActivity` composable, not in ViewModel.
 
 ## Last verified CI state
-- Commit `6c45233` (`fix: remove unused test dependencies causing androidTest classpath resolution failure`), run `50609256717`: both jobs **success**.
+- Commit `16e0420` (`fix: lintOptions DSL syntax with double-quoted strings`), run `50611919863`: both jobs **success**. Includes export/reset crash fix, lint fixes, and `.lint/` in `.gitignore`.
