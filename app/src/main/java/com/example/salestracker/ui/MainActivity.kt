@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -157,7 +158,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
         val dialog = DatePickerDialog(
             context,
             { _, y, m, d ->
-                val selected = String.format("%04d-%02d-%02d", y, m + 1, d)
+                val selected = String.format(Locale.ROOT, "%04d-%02d-%02d", y, m + 1, d)
                 if (pickerType == SalesViewModel.DatePickerType.From) viewModel.setFromDate(selected)
                 else viewModel.setToDate(selected)
             },
@@ -245,7 +246,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = String.format("%.2f", filteredTotal),
+                        text = String.format(Locale.ROOT, "%.2f", filteredTotal),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -305,7 +306,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Text(
-                        text = String.format("%.2f", grandTotal),
+                        text = String.format(Locale.ROOT, "%.2f", grandTotal),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -415,7 +416,7 @@ fun SaleItemRow(sale: com.example.salestracker.data.Sale) {
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Qty: ${sale.quantity} × ${String.format("%.2f", sale.price)}",
+                    text = "Qty: ${sale.quantity} × ${String.format(Locale.ROOT, "%.2f", sale.price)}",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -426,7 +427,7 @@ fun SaleItemRow(sale: com.example.salestracker.data.Sale) {
                 )
             }
             Text(
-                text = String.format("%.2f", sale.total),
+                text = String.format(Locale.ROOT, "%.2f", sale.total),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary

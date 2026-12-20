@@ -105,9 +105,8 @@ object ExcelExporter {
         val uri = resolver.insert(MediaStore.Files.getContentUri("external"), contentValues)
 
         return uri?.let { outputUri ->
-            resolver.openOutputStream(outputUri)?.use { outputStream ->
-                workbook.write(outputStream)
-            }
+            val stream = resolver.openOutputStream(outputUri) ?: return null
+            stream.use { workbook.write(stream) }
             outputUri
         }
     }

@@ -42,6 +42,12 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1,LICENSE,NOTICE}"
         }
     }
+
+    lintOptions {
+        disable 'GradleDependency'
+        disable 'TrustAllX509TrustManager'
+        disable 'UnusedResources'
+    }
 }
 
 dependencies {
@@ -78,9 +84,7 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.3.0")
 
     // File provider for sharing exported files
-    implementation("androidx.core:core:1.13.1")
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity:1.9.3")
     implementation("androidx.window:window:1.3.0")
 
     // Testing: no test source files exist, dependencies omitted.

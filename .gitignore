@@ -79,3 +79,6 @@ obj/
 # OS
 .DS_Store
 Thumbs.db
+
+# Lint reports
+.lint/

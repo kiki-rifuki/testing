@@ -87,15 +87,19 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
     fun finishReset(context: android.content.Context) {
         _resetStatus.value = ResetStatus.Loading
         viewModelScope.launch {
-            val sales = repository.allSales.first()
-            val total = repository.grandTotal.first()
-            val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
-            val uri = ExcelExporter.exportSales(context, sales, today, today, total)
-            if (uri != null) {
-                repository.deleteAll()
-                _resetStatus.value = ResetStatus.Success(uri)
-            } else {
-                _resetStatus.value = ResetStatus.Error("Failed to save before reset")
+            try {
+                val sales = repository.allSales.first()
+                val total = repository.grandTotal.first()
+                val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
+                val uri = ExcelExporter.exportSales(context, sales, today, today, total)
+                if (uri != null) {
+                    repository.deleteAll()
+                    _resetStatus.value = ResetStatus.Success(uri)
+                } else {
+                    _resetStatus.value = ResetStatus.Error("Failed to save before reset")
+                }
+            } catch (e: Exception) {
+                _resetStatus.value = ResetStatus.Error("Export failed: ${e.message}")
             }
         }
     }
