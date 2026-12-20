@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Chip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -540,10 +539,12 @@ fun AddSaleDialog(
                             .horizontalScroll(rememberScrollState())
                     ) {
                         recentItems.forEach { item ->
-                            Chip(
+                            TextButton(
                                 onClick = { onRecentItemClick(item) },
-                                label = { Text(item) }
-                            )
+                                modifier = Modifier.padding(4.dp)
+                            ) {
+                                Text(item)
+                            }
                         }
                     }
                 }
