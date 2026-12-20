@@ -72,7 +72,7 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 repository.insert(sale)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // Insert failure surfaces as a silent no-op; no UI status to report here,
                 // so the sale is simply not saved. Callers can check allSales if needed.
             }
@@ -87,8 +87,9 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
                 val total = repository.getTotalByDateRange(_fromDate.value, _toDate.value).first()
                 val uri = ExcelExporter.exportSales(context, sales, _fromDate.value, _toDate.value, total)
                 _exportStatus.value = if (uri != null) ExportStatus.Success(uri) else ExportStatus.Error("Failed to export")
-            } catch (e: Exception) {
-                _exportStatus.value = ExportStatus.Error("Export failed: ${e.message}")
+            } catch (e: Throwable) {
+                val stack = e.stackTrace.joinToString("\n") { it.toString() }
+                _exportStatus.value = ExportStatus.Error("Export failed: ${e.message}\n$stack")
             }
         }
     }
@@ -107,8 +108,9 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
                 } else {
                     _resetStatus.value = ResetStatus.Error("Failed to save before reset")
                 }
-            } catch (e: Exception) {
-                _resetStatus.value = ResetStatus.Error("Export failed: ${e.message}")
+            } catch (e: Throwable) {
+                val stack = e.stackTrace.joinToString("\n") { it.toString() }
+                _resetStatus.value = ResetStatus.Error("Export failed: ${e.message}\n$stack")
             }
         }
     }
