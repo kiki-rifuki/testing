@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -51,13 +50,17 @@ class SalesViewModel(private val repository: SaleRepository, private val context
     val allSales = repository.allSales
     val grandTotal = repository.grandTotal
 
+    private fun updateState(transform: (SalesUiState) -> SalesUiState) {
+        _uiState.value = transform(_uiState.value)
+    }
+
     fun setFromDate(date: String) {
-        _uiState.update { it.copy(fromDate = date) }
+        updateState { it.copy(fromDate = date) }
         prefs.edit().putString("from_date", date).apply()
     }
 
     fun setToDate(date: String) {
-        _uiState.update { it.copy(toDate = date) }
+        updateState { it.copy(toDate = date) }
         prefs.edit().putString("to_date", date).apply()
     }
 
@@ -78,17 +81,17 @@ class SalesViewModel(private val repository: SaleRepository, private val context
     }
 
     fun exportSales() {
-        _uiState.update { it.copy(exportStatus = ExportStatus.Loading) }
+        updateState { it.copy(exportStatus = ExportStatus.Loading) }
         viewModelScope.launch {
             try {
                 val sales = repository.getSalesByDateRange(_uiState.value.fromDate, _uiState.value.toDate).first()
                 val total = repository.getTotalByDateRange(_uiState.value.fromDate, _uiState.value.toDate).first()
                 val uri = ExcelExporter.exportSales(context, sales, _uiState.value.fromDate, _uiState.value.toDate, total)
-                _uiState.update {
+                updateState {
                     it.copy(exportStatus = if (uri != null) ExportStatus.Success(uri) else ExportStatus.Error("Failed to export"))
                 }
             } catch (e: Throwable) {
-                _uiState.update {
+                updateState {
                     it.copy(exportStatus = ExportStatus.Error("Export failed: ${e.message}"))
                 }
             }
@@ -96,7 +99,7 @@ class SalesViewModel(private val repository: SaleRepository, private val context
     }
 
     fun finishReset() {
-        _uiState.update { it.copy(resetStatus = ResetStatus.Loading) }
+        updateState { it.copy(resetStatus = ResetStatus.Loading) }
         viewModelScope.launch {
             try {
                 val sales = repository.allSales.first()
@@ -105,12 +108,12 @@ class SalesViewModel(private val repository: SaleRepository, private val context
                 val uri = ExcelExporter.exportSales(context, sales, today, today, total)
                 if (uri != null) {
                     repository.deleteAll()
-                    _uiState.update { it.copy(resetStatus = ResetStatus.Success(uri)) }
+                    updateState { it.copy(resetStatus = ResetStatus.Success(uri)) }
                 } else {
-                    _uiState.update { it.copy(resetStatus = ResetStatus.Error("Failed to save before reset")) }
+                    updateState { it.copy(resetStatus = ResetStatus.Error("Failed to save before reset")) }
                 }
             } catch (e: Throwable) {
-                _uiState.update {
+                updateState {
                     it.copy(resetStatus = ResetStatus.Error("Export failed: ${e.message}"))
                 }
             }
@@ -127,9 +130,9 @@ class SalesViewModel(private val repository: SaleRepository, private val context
         }
     }
 
-    fun clearExportStatus() = _uiState.update { it.copy(exportStatus = ExportStatus.Idle) }
+    fun clearExportStatus() = updateState { it.copy(exportStatus = ExportStatus.Idle) }
 
-    fun clearResetStatus() = _uiState.update { it.copy(resetStatus = ResetStatus.Idle) }
+    fun clearResetStatus() = updateState { it.copy(resetStatus = ResetStatus.Idle) }
 
     sealed interface ExportStatus {
         data class Success(val uri: android.net.Uri) : ExportStatus
