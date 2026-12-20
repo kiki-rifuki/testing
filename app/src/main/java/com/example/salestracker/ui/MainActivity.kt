@@ -50,6 +50,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import java.text.NumberFormat
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -413,8 +414,8 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 } else {
                     viewModel.addSale(newItemName, newQuantity.toIntOrNull() ?: 0, newPrice.toDoubleOrNull() ?: 0.0)
                     // Add to recent items
-                    if (!recentItems.value.contains(newItemName)) {
-                        recentItems.value = (recentItems.value + newItemName).takeLast(10)
+                    if (!recentItems.contains(newItemName)) {
+                        recentItems = (recentItems + newItemName).takeLast(10)
                     }
                     newItemName = ""
                     newQuantity = ""
