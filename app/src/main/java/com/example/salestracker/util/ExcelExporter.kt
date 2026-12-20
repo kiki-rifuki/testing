@@ -88,7 +88,7 @@ object ExcelExporter {
         val totalStyle = workbook.createCellStyle().apply {
             cloneStyleFrom(currencyStyle)
             val font = workbook.createFont()
-            font.isBold = true
+            font.setBold(true)
             setFont(font)
         }
         totalValueCell.cellStyle = totalStyle
