@@ -2,19 +2,22 @@ package com.example.salestracker.util
 
 import android.content.Context
 import android.net.Uri
-import android.provider.MediaStore
-import androidx.core.content.ContentResolverCompat
+import android.os.Environment
+import androidx.core.content.FileProvider
 import org.apache.poi.ss.usermodel.CellStyle
 import org.apache.poi.ss.usermodel.Font
 import org.apache.poi.ss.usermodel.HorizontalAlignment
 import org.apache.poi.ss.usermodel.Workbook
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
-import java.io.OutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 object ExcelExporter {
+    private const val AUTHORITY_SUFFIX = ".fileprovider"
+
     fun exportSales(
         context: Context,
         sales: List<com.example.salestracker.data.Sale>,
@@ -33,15 +36,15 @@ object ExcelExporter {
         headerStyle.setFont(headerFont)
         headerStyle.alignment = HorizontalAlignment.CENTER
 
-        // Currency style
+        // Currency style — Indonesian Rupiah
         val currencyStyle = workbook.createCellStyle()
         val dataFormat = workbook.createDataFormat()
-        currencyStyle.setDataFormat(dataFormat.getFormat("#,##0.00"))
+        currencyStyle.setDataFormat(dataFormat.getFormat("\"Rp\" #,##0.00"))
 
         // Title row
         val titleRow = sheet.createRow(0)
         val titleCell = titleRow.createCell(0)
-        titleCell.setCellValue("Sales Report: $fromDate to $toDate")
+        titleCell.setCellValue("Laporan Penjualan: $fromDate sampai $toDate")
         titleCell.cellStyle = headerStyle
         sheet.addMergedRegion(org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 4))
 
@@ -49,12 +52,12 @@ object ExcelExporter {
         val dateRow = sheet.createRow(1)
         val dateCell = dateRow.createCell(0)
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        dateCell.setCellValue("Generated: ${sdf.format(Date())}")
+        dateCell.setCellValue("Dibuat: ${sdf.format(Date())}")
         sheet.addMergedRegion(org.apache.poi.ss.util.CellRangeAddress(1, 1, 0, 4))
 
         // Headers row
         val headerRow = sheet.createRow(3)
-        val headers = arrayOf("Item", "Quantity", "Price", "Date", "Total")
+        val headers = arrayOf("Item", "Qty", "Harga", "Tanggal", "Total")
         headers.forEachIndexed { index, header ->
             val cell = headerRow.createCell(index)
             cell.setCellValue(header)
@@ -85,7 +88,7 @@ object ExcelExporter {
         val totalStyle = workbook.createCellStyle().apply {
             cloneStyleFrom(currencyStyle)
             val font = workbook.createFont()
-            font.setBold(true)
+            font.isBold = true
             setFont(font)
         }
         totalValueCell.cellStyle = totalStyle
@@ -93,21 +96,24 @@ object ExcelExporter {
         // Auto-size columns
         (0..4).forEach { sheet.autoSizeColumn(it) }
 
-        // Save to MediaStore
+        // Save to app-specific external files dir — works on Android 12L without extra permissions
+        val documentsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+        if (documentsDir == null) return null
+
+        val salesTrackerDir = File(documentsDir, "SalesTracker")
+        if (!salesTrackerDir.exists() && !salesTrackerDir.mkdirs()) return null
+
         val fileName = "sales_report_${fromDate}_to_${toDate}_${System.currentTimeMillis()}.xlsx"
-        val contentValues = android.content.ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "Documents/SalesTracker")
+        val file = File(salesTrackerDir, fileName)
+
+        try {
+            FileOutputStream(file).use { stream ->
+                workbook.write(stream)
+            }
+        } catch (e: Exception) {
+            return null
         }
 
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Files.getContentUri("external"), contentValues)
-
-        return uri?.let { outputUri ->
-            val stream = resolver.openOutputStream(outputUri) ?: return null
-            stream.use { workbook.write(stream) }
-            outputUri
-        }
+        return FileProvider.getUriForFile(context, "${context.packageName}$AUTHORITY_SUFFIX", file)
     }
 }

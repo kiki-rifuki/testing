@@ -21,9 +21,9 @@ interface SaleDao {
     @Query("DELETE FROM sales")
     suspend fun deleteAll()
 
-    @Query("SELECT SUM(quantity * price) FROM sales WHERE date BETWEEN :fromDate AND :toDate")
+    @Query("SELECT SUM(price) FROM sales WHERE date BETWEEN :fromDate AND :toDate")
     fun getTotalByDateRange(fromDate: String, toDate: String): Flow<Double?>
 
-    @Query("SELECT SUM(quantity * price) FROM sales")
+    @Query("SELECT SUM(price) FROM sales")
     fun getGrandTotal(): Flow<Double?>
 }

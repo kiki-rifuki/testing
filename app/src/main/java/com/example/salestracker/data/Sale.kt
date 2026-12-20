@@ -13,5 +13,5 @@ data class Sale(
     val date: String, // Stored as ISO string: yyyy-MM-dd
 ) {
     val total: Double
-        get() = quantity * price
+        get() = price
 }

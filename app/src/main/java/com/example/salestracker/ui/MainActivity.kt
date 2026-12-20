@@ -44,6 +44,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -246,7 +247,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = String.format(Locale.ROOT, "%.2f", filteredTotal),
+                        text = formatRupiah(filteredTotal),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -306,7 +307,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Text(
-                        text = String.format(Locale.ROOT, "%.2f", grandTotal),
+                        text = formatRupiah(grandTotal),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -416,7 +417,7 @@ fun SaleItemRow(sale: com.example.salestracker.data.Sale) {
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Qty: ${sale.quantity} × ${String.format(Locale.ROOT, "%.2f", sale.price)}",
+                    text = "Qty: ${sale.quantity} × ${formatRupiah(sale.price)}",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -427,7 +428,7 @@ fun SaleItemRow(sale: com.example.salestracker.data.Sale) {
                 )
             }
             Text(
-                text = String.format(Locale.ROOT, "%.2f", sale.total),
+                text = formatRupiah(sale.total),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -495,4 +496,8 @@ private fun openXlsx(context: Context, uri: Uri) {
     if (intent.resolveActivity(context.packageManager) != null) {
         context.startActivity(intent)
     }
+}
+
+private fun formatRupiah(amount: Double): String {
+    return NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
 }
