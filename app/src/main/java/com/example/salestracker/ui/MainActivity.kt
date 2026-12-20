@@ -60,8 +60,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.input.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import com.example.salestracker.R
 import com.example.salestracker.data.SaleRepositoryProvider
 
@@ -468,7 +466,6 @@ fun AddSaleDialog(
                         label = { Text("Quantity") },
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     androidx.compose.material3.OutlinedTextField(
                         value = price,
@@ -476,7 +473,6 @@ fun AddSaleDialog(
                         label = { Text("Price") },
                         modifier = Modifier.weight(1f).padding(start = 8.dp),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
             }
