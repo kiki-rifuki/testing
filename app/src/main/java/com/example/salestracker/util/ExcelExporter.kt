@@ -1,23 +1,19 @@
 package com.example.salestracker.util
 
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
-import androidx.core.content.FileProvider
+import android.provider.MediaStore
 import org.apache.poi.ss.usermodel.CellStyle
 import org.apache.poi.ss.usermodel.Font
 import org.apache.poi.ss.usermodel.HorizontalAlignment
 import org.apache.poi.ss.usermodel.Workbook
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
-import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 object ExcelExporter {
-    private const val AUTHORITY_SUFFIX = ".fileprovider"
-
     fun exportSales(
         context: Context,
         sales: List<com.example.salestracker.data.Sale>,
@@ -100,24 +96,22 @@ object ExcelExporter {
         sheet.setColumnWidth(3, 1200)
         sheet.setColumnWidth(4, 1500)
 
-        // Save to app-specific external files dir — works on Android 12L without extra permissions
-        val documentsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
-        if (documentsDir == null) return null
-
-        val salesTrackerDir = File(documentsDir, "SalesTracker")
-        if (!salesTrackerDir.exists() && !salesTrackerDir.mkdirs()) return null
-
+        // Save to MediaStore — public Documents/SellerTrack, shareable on Android 11+
         val fileName = "sales_report_${fromDate}_to_${toDate}_${System.currentTimeMillis()}.xlsx"
-        val file = File(salesTrackerDir, fileName)
-
-        try {
-            FileOutputStream(file).use { stream ->
-                workbook.write(stream)
-            }
-        } catch (e: Exception) {
-            return null
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Documents/SellerTrack")
         }
 
-        return FileProvider.getUriForFile(context, "${context.packageName}$AUTHORITY_SUFFIX", file)
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Files.getContentUri("external"), contentValues)
+
+        return uri?.let { outputUri ->
+            resolver.openOutputStream(outputUri)?.use { stream ->
+                workbook.write(stream)
+            }
+            outputUri
+        }
     }
 }
