@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SaleRepository
 import com.example.salestracker.util.ExcelExporter
+import android.content.Context
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,21 +19,15 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
+class SalesViewModel(private val repository: SaleRepository, private val context: Context) {
 
-    private val _fromDate = MutableStateFlow(LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE))
-    private val _toDate = MutableStateFlow(LocalDate.now().format(DateTimeFormatter.ISO_DATE))
-    private val _exportStatus = MutableStateFlow<ExportStatus>(ExportStatus.Idle)
-    private val _resetStatus = MutableStateFlow<ResetStatus>(ResetStatus.Idle)
-    private val _showDatePicker = MutableStateFlow<DatePickerType?>(null)
+    private val _uiState = MutableStateFlow(SalesUiState())
+    val uiState = _uiState.asStateFlow()
 
-    val fromDate = _fromDate.asStateFlow()
-    val toDate = _toDate.asStateFlow()
-    val exportStatus = _exportStatus.asStateFlow()
-    val resetStatus = _resetStatus.asStateFlow()
-    val showDatePicker = _showDatePicker.asStateFlow()
-
-    private val dateRange = combine(_fromDate, _toDate) { from, to -> from to to }
+    private val dateRange = combine(
+        _uiState.map { it.fromDate },
+        _uiState.map { it.toDate }
+    ) { from, to -> from to to }
 
     val filteredSales = dateRange
         .flatMapLatest { (from, to) -> repository.getSalesByDateRange(from, to) }
@@ -46,21 +41,12 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
     val grandTotal = repository.grandTotal
 
     fun setFromDate(date: String) {
-        _fromDate.value = date
-        _showDatePicker.value = null
+        _uiState.update { it.copy(fromDate = date) }
     }
 
     fun setToDate(date: String) {
-        _toDate.value = date
-        _showDatePicker.value = null
+        _uiState.update { it.copy(toDate = date) }
     }
-
-    fun showFromDatePicker() { _showDatePicker.value = DatePickerType.From }
-    fun showToDatePicker() { _showDatePicker.value = DatePickerType.To }
-    fun dismissDatePicker() { _showDatePicker.value = null }
-
-    fun clearExportStatus() { _exportStatus.value = ExportStatus.Idle }
-    fun clearResetStatus() { _resetStatus.value = ResetStatus.Idle }
 
     fun addSale(itemName: String, quantity: Int, price: Double) {
         val sale = Sale(
@@ -72,30 +58,33 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 repository.insert(sale)
+                _uiState.update { it.copy(recentItems = (it.recentItems + itemName).distinct().takeLast(10)) }
             } catch (e: Throwable) {
-                // Insert failure surfaces as a silent no-op; no UI status to report here,
-                // so the sale is simply not saved. Callers can check allSales if needed.
+                // Insert failure surfaces as a silent no-op
             }
         }
     }
 
-    fun exportSales(context: android.content.Context) {
-        _exportStatus.value = ExportStatus.Loading
+    fun exportSales() {
+        _uiState.update { it.copy(exportStatus = ExportStatus.Loading) }
         viewModelScope.launch {
             try {
-                val sales = repository.getSalesByDateRange(_fromDate.value, _toDate.value).first()
-                val total = repository.getTotalByDateRange(_fromDate.value, _toDate.value).first()
-                val uri = ExcelExporter.exportSales(context, sales, _fromDate.value, _toDate.value, total)
-                _exportStatus.value = if (uri != null) ExportStatus.Success(uri) else ExportStatus.Error("Failed to export")
+                val sales = repository.getSalesByDateRange(_uiState.value.fromDate, _uiState.value.toDate).first()
+                val total = repository.getTotalByDateRange(_uiState.value.fromDate, _uiState.value.toDate).first()
+                val uri = ExcelExporter.exportSales(context, sales, _uiState.value.fromDate, _uiState.value.toDate, total)
+                _uiState.update {
+                    it.copy(exportStatus = if (uri != null) ExportStatus.Success(uri) else ExportStatus.Error("Failed to export"))
+                }
             } catch (e: Throwable) {
-                val stack = e.stackTrace.joinToString("\n") { it.toString() }
-                _exportStatus.value = ExportStatus.Error("Export failed: ${e.message}\n$stack")
+                _uiState.update {
+                    it.copy(exportStatus = ExportStatus.Error("Export failed: ${e.message}"))
+                }
             }
         }
     }
 
-    fun finishReset(context: android.content.Context) {
-        _resetStatus.value = ResetStatus.Loading
+    fun finishReset() {
+        _uiState.update { it.copy(resetStatus = ResetStatus.Loading) }
         viewModelScope.launch {
             try {
                 val sales = repository.allSales.first()
@@ -104,13 +93,14 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
                 val uri = ExcelExporter.exportSales(context, sales, today, today, total)
                 if (uri != null) {
                     repository.deleteAll()
-                    _resetStatus.value = ResetStatus.Success(uri)
+                    _uiState.update { it.copy(resetStatus = ResetStatus.Success(uri)) }
                 } else {
-                    _resetStatus.value = ResetStatus.Error("Failed to save before reset")
+                    _uiState.update { it.copy(resetStatus = ResetStatus.Error("Failed to save before reset")) }
                 }
             } catch (e: Throwable) {
-                val stack = e.stackTrace.joinToString("\n") { it.toString() }
-                _resetStatus.value = ResetStatus.Error("Export failed: ${e.message}\n$stack")
+                _uiState.update {
+                    it.copy(resetStatus = ResetStatus.Error("Export failed: ${e.message}"))
+                }
             }
         }
     }
@@ -139,5 +129,11 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
         object Idle : ResetStatus
     }
 
-    enum class DatePickerType { From, To }
+    data class SalesUiState(
+        val fromDate: String = LocalDate.now().minusMonths(1).format(DateTimeFormatter.ISO_DATE),
+        val toDate: String = LocalDate.now().format(DateTimeFormatter.ISO_DATE),
+        val exportStatus: ExportStatus = ExportStatus.Idle,
+        val resetStatus: ResetStatus = ResetStatus.Idle,
+        val recentItems: List<String> = emptyList()
+    )
 }
