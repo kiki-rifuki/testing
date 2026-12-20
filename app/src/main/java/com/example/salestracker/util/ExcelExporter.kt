@@ -90,11 +90,11 @@ object ExcelExporter {
         totalValueCell.cellStyle = totalStyle
 
         // Fixed column widths (autoSizeColumn needs java.awt, unavailable on Android)
-        sheet.setColumnWidth(0, 3000)
-        sheet.setColumnWidth(1, 800)
-        sheet.setColumnWidth(2, 1500)
-        sheet.setColumnWidth(3, 1200)
-        sheet.setColumnWidth(4, 1500)
+        sheet.setColumnWidth(0, 3000)   // Item
+        sheet.setColumnWidth(1, 800)    // Qty
+        sheet.setColumnWidth(2, 4000)   // Price/Harga — wider for "Rp 10.000"
+        sheet.setColumnWidth(3, 1500)   // Date
+        sheet.setColumnWidth(4, 4000)   // Total — wider for "Rp 10.000"
 
         // Save to MediaStore — public Documents/SellerTrack, shareable on Android 11+
         val fileName = "sales_report_${fromDate}_to_${toDate}_${System.currentTimeMillis()}.xlsx"
