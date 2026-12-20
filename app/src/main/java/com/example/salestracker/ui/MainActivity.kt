@@ -6,31 +6,23 @@ import android.content.SharedPreferences
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.fastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Fill
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,14 +39,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -62,7 +52,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -79,12 +68,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.salestracker.R
@@ -123,7 +109,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
     val snackbarScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
 
-    // Load saved date range on first composition
     val savedFromDate by remember { mutableStateOf(prefs.getString("from_date", "") ?: "") }
     val savedToDate by remember { mutableStateOf(prefs.getString("to_date", "") ?: "") }
 
@@ -132,7 +117,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
         if (savedToDate.isNotEmpty()) viewModel.setToDate(savedToDate)
     }
 
-    // Save dates whenever they change
     LaunchedEffect(viewModel.uiState) {
         prefs.edit()
             .putString("from_date", viewModel.uiState.value.fromDate)
@@ -254,7 +238,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 .padding(16.dp)
                 .fillMaxSize()
         ) {
-            // Date filter group (connected)
             DateFilterGroup(
                 fromDate = uiState.fromDate,
                 toDate = uiState.toDate,
@@ -262,7 +245,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 onToDateClick = { viewModel.showToDatePicker() }
             )
 
-            // Filter chips row
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -274,7 +256,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
 
             Spacer(Modifier.height(16.dp))
 
-            // Summary group (connected cards)
             SummaryGroup(
                 totalLabel = stringResource(R.string.total_obtained),
                 totalAmount = formatRupiah(filteredTotal),
@@ -284,7 +265,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
 
             Spacer(Modifier.height(16.dp))
 
-            // Sales section title
             Text(
                 text = stringResource(R.string.sales_list),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -293,7 +273,6 @@ fun SalesScreen(viewModel: SalesViewModel) {
 
             Spacer(Modifier.height(8.dp))
 
-            // Sales list
             if (filteredSales.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -323,7 +302,7 @@ fun SalesScreen(viewModel: SalesViewModel) {
                 }
             }
         }
-    )
+    }
 }
 
 @Composable
@@ -425,7 +404,6 @@ fun SummaryGroup(
         touchCornerRight = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Hero card - Total Obtained
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -454,7 +432,6 @@ fun SummaryGroup(
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Grand Total card - smaller
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -727,4 +704,3 @@ fun ConnectedGroup(
         content()
     }
 }
-
