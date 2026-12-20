@@ -70,17 +70,26 @@ class SalesViewModel(private val repository: SaleRepository) : ViewModel() {
             date = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
         )
         viewModelScope.launch {
-            repository.insert(sale)
+            try {
+                repository.insert(sale)
+            } catch (e: Exception) {
+                // Insert failure surfaces as a silent no-op; no UI status to report here,
+                // so the sale is simply not saved. Callers can check allSales if needed.
+            }
         }
     }
 
     fun exportSales(context: android.content.Context) {
         _exportStatus.value = ExportStatus.Loading
         viewModelScope.launch {
-            val sales = repository.getSalesByDateRange(_fromDate.value, _toDate.value).first()
-            val total = repository.getTotalByDateRange(_fromDate.value, _toDate.value).first()
-            val uri = ExcelExporter.exportSales(context, sales, _fromDate.value, _toDate.value, total)
-            _exportStatus.value = if (uri != null) ExportStatus.Success(uri) else ExportStatus.Error("Failed to export")
+            try {
+                val sales = repository.getSalesByDateRange(_fromDate.value, _toDate.value).first()
+                val total = repository.getTotalByDateRange(_fromDate.value, _toDate.value).first()
+                val uri = ExcelExporter.exportSales(context, sales, _fromDate.value, _toDate.value, total)
+                _exportStatus.value = if (uri != null) ExportStatus.Success(uri) else ExportStatus.Error("Failed to export")
+            } catch (e: Exception) {
+                _exportStatus.value = ExportStatus.Error("Export failed: ${e.message}")
+            }
         }
     }
 

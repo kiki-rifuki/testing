@@ -492,5 +492,7 @@ private fun openXlsx(context: Context, uri: Uri) {
         setDataAndType(uri, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(intent)
+    if (intent.resolveActivity(context.packageManager) != null) {
+        context.startActivity(intent)
+    }
 }
