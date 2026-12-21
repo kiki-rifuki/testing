@@ -153,8 +153,8 @@ fun AddEditSaleSheet(
                     onValueChange = { amount = it.filter(Char::isDigit).toLongOrNull() },
                     label = { Text(stringResource(R.string.amount_received)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = submitted && (amount == null || amount <= 0),
-                    supportingText = if (submitted && (amount == null || amount <= 0)) {
+                    isError = submitted && amount.let { it == null || it <= 0 },
+                    supportingText = if (submitted && amount.let { it == null || it <= 0 }) {
                         { Text(stringResource(R.string.amount_invalid)) }
                     } else null,
                     singleLine = true,
