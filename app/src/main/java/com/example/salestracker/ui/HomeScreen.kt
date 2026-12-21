@@ -1,8 +1,11 @@
 package com.example.salestracker.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.animateValueAsState
@@ -322,9 +325,17 @@ private fun shareExport(context: Context, uri: Uri, title: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri("", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching { context.startActivity(Intent.createChooser(intent, title)) }
+    val chooser = Intent.createChooser(intent, title).apply {
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(chooser)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.share_failed, Toast.LENGTH_LONG).show()
+    }
 }
 
 @Composable

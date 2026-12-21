@@ -29,12 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.salestracker.R
 import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SavedName
+import com.example.salestracker.util.MAX_AMOUNT_DIGITS
+import com.example.salestracker.util.formatAmount
 import com.example.salestracker.util.formatMoney
 import com.example.salestracker.util.parseQuantity
 import java.time.LocalDate
@@ -148,9 +152,15 @@ fun AddEditSaleSheet(
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
+                val amountText = amount?.let(::formatAmount).orEmpty()
+                // shortcut: caret is locked to the end, so the user cannot edit digits in the middle. Upgrade only if requested.
                 OutlinedTextField(
-                    value = amount?.let(::formatMoney).orEmpty(),
-                    onValueChange = { amount = it.filter(Char::isDigit).toLongOrNull() },
+                    value = TextFieldValue(text = amountText, selection = TextRange(amountText.length)),
+                    onValueChange = { input ->
+                        val digits = input.text.filter(Char::isDigit).take(MAX_AMOUNT_DIGITS)
+                        amount = digits.toLongOrNull()
+                    },
+                    prefix = { Text(stringResource(R.string.currency_prefix)) },
                     label = { Text(stringResource(R.string.amount_received)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = submitted && amount.let { it == null || it <= 0 },

@@ -7,6 +7,8 @@ import java.util.Locale
 private val rupiahLocale = Locale("id", "ID")
 private val numberFormatter: NumberFormat = NumberFormat.getIntegerInstance(rupiahLocale)
 
+const val MAX_AMOUNT_DIGITS = 15
+
 fun formatMoney(value: Long): String = "Rp " + numberFormatter.format(value)
 
 fun formatAmount(value: Long): String = numberFormatter.format(value)

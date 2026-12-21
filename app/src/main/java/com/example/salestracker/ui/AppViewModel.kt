@@ -2,6 +2,7 @@ package com.example.salestracker.ui
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -168,11 +169,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val f = _from.value
                     val t = _to.value
                     val list = dao.salesInRange(f, t).first()
-                    val total = dao.totalInRange(f, t).first()
-                    XlsxExporter.export(getApplication(), list, f, t, total)
+                    if (list.isEmpty()) return@withContext null
+                    XlsxExporter.export(getApplication(), list, f, t, list.sumOf { it.amount })
                 }
-                _exportUri.value = uri
-            } catch (_: Throwable) {
+                if (uri == null) {
+                    say(R.string.no_sales_in_range)
+                } else {
+                    _exportUri.value = uri
+                }
+            } catch (e: Exception) {
+                Log.e("AppViewModel", "Export failed", e)
                 say(R.string.export_failed)
             } finally {
                 _exporting.value = false
