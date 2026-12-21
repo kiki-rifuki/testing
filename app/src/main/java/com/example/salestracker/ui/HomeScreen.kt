@@ -3,7 +3,8 @@ package com.example.salestracker.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.animateValueAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -78,6 +79,11 @@ import com.example.salestracker.data.Sale
 import com.example.salestracker.util.formatMoney
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+private val LongVectorConverter = TwoWayConverter<Long, AnimationVector1D>(
+    convertToVector = { AnimationVector1D(it.toFloat()) },
+    convertFromVector = { it.value.toLong() }
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -218,7 +224,7 @@ fun HomeScreen(viewModel: AppViewModel, onNavigate: (String) -> Unit) {
             Spacer(Modifier.height(8.dp))
             val animatedTotal by animateValueAsState(
                 targetValue = filteredTotal,
-                typeConverter = Long.VectorConverter,
+                typeConverter = LongVectorConverter,
                 animationSpec = tween(400),
                 label = "total"
             )
