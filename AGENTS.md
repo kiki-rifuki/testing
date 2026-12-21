@@ -32,10 +32,11 @@ Core goals:
 
 ## Data model
 
-- Sale: id, date, item name, quantity, unit price, total, note, source (manual or imported), order id (nullable, used to skip duplicates on import).
-- SavedName: id, name, last used price (nullable), use count, last used at.
-- Total is stored, but must always equal quantity x unit price unless the import provides its own total.
-- Money is stored as Long in the smallest currency unit. No Double for money.
+- Sale: id, date, item name, quantity, amount, note, source (manual or imported), order id (nullable, used to skip duplicates on import).
+- amount is the money actually received for the sale, entered directly by the user. It is NOT quantity x price. Never multiply quantity by amount anywhere.
+- Quantity is informational only. Used for the quantity stat and the Summary top items by quantity.
+- SavedName: id, name, last used amount (nullable), use count, last used at.
+- Currency is Indonesian Rupiah only. Money is stored as Long (whole rupiah, no decimals). Display as "Rp 25.000" (dot as thousand separator) using one shared formatter.
 
 ## Features
 

@@ -6,6 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
+fun legacyAmount(unitPrice: Long, quantity: Int): Long = unitPrice * quantity
+
 object Backup {
     fun encode(sales: List<Sale>, names: List<SavedName>): String {
         val salesArray = JSONArray()
@@ -16,8 +18,7 @@ object Backup {
                     .put("date", sale.date)
                     .put("itemName", sale.itemName)
                     .put("quantity", sale.quantity)
-                    .put("unitPrice", sale.unitPrice)
-                    .put("total", sale.total)
+                    .put("amount", sale.amount)
                     .put("note", sale.note)
                     .put("source", sale.source)
                     .put("orderId", sale.orderId ?: JSONObject.NULL)
@@ -29,7 +30,7 @@ object Backup {
                 JSONObject()
                     .put("id", name.id)
                     .put("name", name.name)
-                    .put("lastUsedPrice", name.lastUsedPrice ?: JSONObject.NULL)
+                    .put("lastUsedAmount", name.lastUsedAmount ?: JSONObject.NULL)
                     .put("useCount", name.useCount)
                     .put("lastUsedAt", name.lastUsedAt)
             )
@@ -51,17 +52,19 @@ object Backup {
             LocalDate.parse(date)
             val name = obj.getString("itemName").trim()
             val quantity = obj.getInt("quantity")
-            val unitPrice = obj.getLong("unitPrice")
-            val total = obj.getLong("total")
-            require(name.isNotEmpty() && quantity > 0 && unitPrice >= 0 && total >= 0) { "sale" }
+            val amount = when {
+                obj.has("amount") -> obj.getLong("amount")
+                obj.has("unitPrice") -> legacyAmount(obj.getLong("unitPrice"), quantity)
+                else -> throw IllegalArgumentException("amount")
+            }
+            require(name.isNotEmpty() && quantity > 0 && amount >= 0) { "sale" }
             val source = obj.optString("source", "manual").takeIf { it == "imported" } ?: "manual"
             Sale(
                 id = obj.optLong("id", 0),
                 date = date,
                 itemName = name,
                 quantity = quantity,
-                unitPrice = unitPrice,
-                total = total,
+                amount = amount,
                 note = obj.optString("note", ""),
                 source = source,
                 orderId = if (obj.isNull("orderId")) null else obj.optString("orderId").takeIf { it.isNotEmpty() }
@@ -75,7 +78,11 @@ object Backup {
             SavedName(
                 id = obj.optLong("id", 0),
                 name = name,
-                lastUsedPrice = if (obj.isNull("lastUsedPrice")) null else obj.getLong("lastUsedPrice"),
+                lastUsedAmount = when {
+                    obj.has("lastUsedAmount") && !obj.isNull("lastUsedAmount") -> obj.getLong("lastUsedAmount")
+                    obj.has("lastUsedPrice") && !obj.isNull("lastUsedPrice") -> obj.getLong("lastUsedPrice")
+                    else -> null
+                },
                 useCount = obj.optInt("useCount", 0),
                 lastUsedAt = obj.optLong("lastUsedAt", 0)
             )

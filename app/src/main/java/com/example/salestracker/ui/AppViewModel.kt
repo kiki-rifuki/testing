@@ -109,10 +109,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _message.value = null
     }
 
-    fun saveSale(existing: Sale?, date: String, itemName: String, quantity: Int, unitPrice: Long, note: String) {
+    fun saveSale(existing: Sale?, date: String, itemName: String, quantity: Int, amount: Long, note: String) {
         val cleanName = itemName.trim()
-        if (cleanName.isEmpty() || quantity <= 0 || unitPrice < 0) return
-        val total = unitPrice * quantity
+        if (cleanName.isEmpty() || quantity <= 0 || amount <= 0) return
         viewModelScope.launch(Dispatchers.IO) {
             database.withTransaction {
                 if (existing == null) {
@@ -121,8 +120,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             date = date,
                             itemName = cleanName,
                             quantity = quantity,
-                            unitPrice = unitPrice,
-                            total = total,
+                            amount = amount,
                             note = note.trim(),
                             source = "manual"
                         )
@@ -133,24 +131,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             date = date,
                             itemName = cleanName,
                             quantity = quantity,
-                            unitPrice = unitPrice,
-                            total = total,
+                            amount = amount,
                             note = note.trim()
                         )
                     )
                 }
-                recordName(cleanName, unitPrice)
+                recordName(cleanName, amount)
             }
         }
     }
 
-    private suspend fun recordName(name: String, price: Long) {
+    private suspend fun recordName(name: String, amount: Long) {
         val now = System.currentTimeMillis()
         val existing = dao.findSavedName(name)
         if (existing == null) {
-            dao.insertSavedName(SavedName(name = name, lastUsedPrice = price, useCount = 1, lastUsedAt = now))
+            dao.insertSavedName(SavedName(name = name, lastUsedAmount = amount, useCount = 1, lastUsedAt = now))
         } else {
-            dao.updateSavedName(existing.copy(lastUsedPrice = price, useCount = existing.useCount + 1, lastUsedAt = now))
+            dao.updateSavedName(existing.copy(lastUsedAmount = amount, useCount = existing.useCount + 1, lastUsedAt = now))
         }
     }
 
@@ -281,8 +278,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                     date = it.date,
                                     itemName = it.itemName,
                                     quantity = it.quantity,
-                                    unitPrice = it.unitPrice,
-                                    total = it.total,
+                                    amount = it.amount,
                                     note = it.note,
                                     source = "imported",
                                     orderId = it.orderId
@@ -291,7 +287,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         )
                         fresh.groupBy { it.itemName }.forEach { (name, rows) ->
                             val last = rows.maxBy { it.date }
-                            recordName(name, last.unitPrice)
+                            recordName(name, last.amount)
                         }
                     }
                     fresh.size to skipped

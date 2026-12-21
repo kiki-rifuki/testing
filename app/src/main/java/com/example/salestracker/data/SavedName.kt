@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 data class SavedName(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val lastUsedPrice: Long? = null,
+    val lastUsedAmount: Long? = null,
     val useCount: Int = 0,
     val lastUsedAt: Long = 0
 )

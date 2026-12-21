@@ -18,8 +18,7 @@ data class ImportMapping(
     val date: Int,
     val item: Int,
     val quantity: Int,
-    val price: Int,
-    val total: Int? = null,
+    val amount: Int,
     val orderId: Int? = null,
     val note: Int? = null
 )
@@ -28,8 +27,7 @@ data class ParsedSale(
     val date: String,
     val itemName: String,
     val quantity: Int,
-    val unitPrice: Long,
-    val total: Long,
+    val amount: Long,
     val note: String,
     val orderId: String?
 )
@@ -199,12 +197,11 @@ fun guessMapping(headers: List<String>): ImportMapping {
 
     val date = find("date", "tanggal", "waktu")
     val item = find("item", "product", "produk", "nama", "name")
-    val quantity = find("qty", "quantity", "jumlah")
-    val price = find("price", "harga", "unit")
-    val total = find("total").takeIf { it != price } ?: -1
+    val quantity = find("qty", "quantity", "jumlah", "banyak")
+    val amount = find("amount", "total", "omzet", "pendapatan")
     val orderId = find("order", "pesanan", "invoice", "pesan")
     val note = find("note", "catatan", "keterangan")
-    return ImportMapping(date, item, quantity, price, total.takeIf { it >= 0 }, orderId.takeIf { it >= 0 }, note.takeIf { it >= 0 })
+    return ImportMapping(date, item, quantity, amount, orderId.takeIf { it >= 0 }, note.takeIf { it >= 0 })
 }
 
 fun buildSales(table: ImportTable, mapping: ImportMapping): Pair<List<ParsedSale>, Int> {
@@ -214,20 +211,16 @@ fun buildSales(table: ImportTable, mapping: ImportMapping): Pair<List<ParsedSale
         val date = parseDate(table.cell(row, mapping.date))
         val name = table.cell(row, mapping.item)
         val quantity = parseQuantity(table.cell(row, mapping.quantity))
-        val price = parseMoney(table.cell(row, mapping.price))
-        val rawTotal = table.cell(row, mapping.total)
-        val total = if (rawTotal.isEmpty()) null else parseMoney(rawTotal)
+        val amount = parseMoney(table.cell(row, mapping.amount))
         val orderId = table.cell(row, mapping.orderId).takeIf { it.isNotEmpty() }
         when {
-            date == null || name.isEmpty() || quantity == null || price == null || price < 0 ||
-                (rawTotal.isNotEmpty() && (total == null || total < 0)) -> failed++
+            date == null || name.isEmpty() || quantity == null || amount == null || amount <= 0 -> failed++
             else -> sales.add(
                 ParsedSale(
                     date = date,
                     itemName = name,
                     quantity = quantity,
-                    unitPrice = price,
-                    total = total ?: (price * quantity),
+                    amount = amount,
                     note = table.cell(row, mapping.note),
                     orderId = orderId
                 )

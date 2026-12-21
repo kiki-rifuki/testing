@@ -9,8 +9,7 @@ data class Sale(
     val date: String,
     val itemName: String,
     val quantity: Int,
-    val unitPrice: Long,
-    val total: Long,
+    val amount: Long,
     val note: String = "",
     val source: String = "manual",
     val orderId: String? = null

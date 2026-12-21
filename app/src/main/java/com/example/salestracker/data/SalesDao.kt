@@ -13,10 +13,10 @@ interface SalesDao {
     @Query("SELECT * FROM sales WHERE date BETWEEN :from AND :to ORDER BY date DESC, id DESC")
     fun salesInRange(from: String, to: String): Flow<List<Sale>>
 
-    @Query("SELECT COALESCE(SUM(total), 0) FROM sales WHERE date BETWEEN :from AND :to")
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM sales WHERE date BETWEEN :from AND :to")
     fun totalInRange(from: String, to: String): Flow<Long>
 
-    @Query("SELECT COALESCE(SUM(total), 0) FROM sales")
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM sales")
     fun grandTotal(): Flow<Long>
 
     @Query("SELECT * FROM sales")

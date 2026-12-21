@@ -134,11 +134,8 @@ fun ImportScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                 ColumnPicker(stringResource(R.string.map_quantity), headers, mapping.quantity, false) {
                     viewModel.updateImportMapping(mapping.copy(quantity = it))
                 }
-                ColumnPicker(stringResource(R.string.map_price), headers, mapping.price, false) {
-                    viewModel.updateImportMapping(mapping.copy(price = it))
-                }
-                ColumnPicker(stringResource(R.string.map_total), headers, mapping.total ?: -1, true) {
-                    viewModel.updateImportMapping(mapping.copy(total = it.takeIf { c -> c >= 0 }))
+                ColumnPicker(stringResource(R.string.map_amount), headers, mapping.amount, false) {
+                    viewModel.updateImportMapping(mapping.copy(amount = it))
                 }
                 ColumnPicker(stringResource(R.string.map_order_id), headers, mapping.orderId ?: -1, true) {
                     viewModel.updateImportMapping(mapping.copy(orderId = it.takeIf { c -> c >= 0 }))
@@ -146,7 +143,7 @@ fun ImportScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                 ColumnPicker(stringResource(R.string.map_note), headers, mapping.note ?: -1, true) {
                     viewModel.updateImportMapping(mapping.copy(note = it.takeIf { c -> c >= 0 }))
                 }
-                val valid = mapping.date >= 0 && mapping.item >= 0 && mapping.quantity >= 0 && mapping.price >= 0
+                val valid = mapping.date >= 0 && mapping.item >= 0 && mapping.quantity >= 0 && mapping.amount >= 0
                 if (!valid) {
                     Text(
                         stringResource(R.string.mapping_required),

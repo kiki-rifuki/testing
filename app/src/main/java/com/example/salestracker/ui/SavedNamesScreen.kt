@@ -120,7 +120,7 @@ fun SavedNamesScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                                 val uses = stringResource(R.string.use_count, name.useCount)
                                 val detail = buildString {
                                     append(uses)
-                                    name.lastUsedPrice?.let {
+                                    name.lastUsedAmount?.let {
                                         append(" · ")
                                         append(formatMoney(it))
                                     }

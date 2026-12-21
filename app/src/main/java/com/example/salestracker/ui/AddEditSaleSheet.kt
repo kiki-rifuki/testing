@@ -36,7 +36,6 @@ import com.example.salestracker.R
 import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SavedName
 import com.example.salestracker.util.formatMoney
-import com.example.salestracker.util.parseMoney
 import com.example.salestracker.util.parseQuantity
 import java.time.LocalDate
 
@@ -57,13 +56,13 @@ fun AddEditSaleSheet(
     existing: Sale?,
     savedNames: List<SavedName>,
     onDismiss: () -> Unit,
-    onSave: (date: String, itemName: String, quantity: Int, unitPrice: Long, note: String) -> Unit
+    onSave: (date: String, itemName: String, quantity: Int, amount: Long, note: String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     var name by remember { mutableStateOf(existing?.itemName.orEmpty()) }
     var quantity by remember { mutableStateOf(existing?.quantity?.toString().orEmpty()) }
-    var price by remember { mutableStateOf(existing?.unitPrice?.toString().orEmpty()) }
+    var amount by remember { mutableStateOf(existing?.amount) }
     var date by remember { mutableStateOf(existing?.date ?: LocalDate.now().toString()) }
     var note by remember { mutableStateOf(existing?.note.orEmpty()) }
     var showSuggestions by remember { mutableStateOf(false) }
@@ -118,14 +117,14 @@ fun AddEditSaleSheet(
                                     .fillMaxWidth()
                                     .clickable {
                                         name = saved.name
-                                        saved.lastUsedPrice?.let { price = it.toString() }
+                                        saved.lastUsedAmount?.let { amount = it }
                                         showSuggestions = false
                                     }
                                     .padding(horizontal = 12.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(saved.name, modifier = Modifier.weight(1f))
-                                saved.lastUsedPrice?.let {
+                                saved.lastUsedAmount?.let {
                                     Text(
                                         formatMoney(it),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -150,13 +149,13 @@ fun AddEditSaleSheet(
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = price,
-                    onValueChange = { price = it.filter(Char::isDigit) },
-                    label = { Text(stringResource(R.string.unit_price)) },
+                    value = amount?.let(::formatMoney).orEmpty(),
+                    onValueChange = { amount = it.filter(Char::isDigit).toLongOrNull() },
+                    label = { Text(stringResource(R.string.amount_received)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = submitted && parseMoney(price) == null,
-                    supportingText = if (submitted && parseMoney(price) == null) {
-                        { Text(stringResource(R.string.price_invalid)) }
+                    isError = submitted && (amount == null || amount <= 0),
+                    supportingText = if (submitted && (amount == null || amount <= 0)) {
+                        { Text(stringResource(R.string.amount_invalid)) }
                     } else null,
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -185,19 +184,12 @@ fun AddEditSaleSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            val total = (parseQuantity(quantity) ?: 0) * (parseMoney(price) ?: 0)
-            Text(
-                text = stringResource(R.string.total) + ": " + formatMoney(total),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
             Button(
                 onClick = {
                     submitted = true
                     val qty = parseQuantity(quantity)
-                    val unitPrice = parseMoney(price)
-                    if (name.isNotBlank() && qty != null && unitPrice != null && unitPrice >= 0) {
-                        onSave(date, name, qty, unitPrice, note)
+                    if (name.isNotBlank() && qty != null && amount != null && amount!! > 0) {
+                        onSave(date, name, qty, amount!!, note)
                         onDismiss()
                     }
                 },

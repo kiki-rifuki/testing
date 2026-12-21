@@ -2,6 +2,7 @@ package com.example.salestracker
 
 import com.example.salestracker.data.Sale
 import com.example.salestracker.data.SavedName
+import com.example.salestracker.util.Backup
 import com.example.salestracker.util.ImportMapping
 import com.example.salestracker.util.buildSales
 import com.example.salestracker.util.duplicateNameGroups
@@ -25,12 +26,13 @@ class UtilTest {
             "bad,row,x,y,z,B2\n"
         val table = parseCsv(csv)
         val mapping = guessMapping(table.headers)
-        assertEquals(ImportMapping(0, 1, 2, 3, 4, 5, null), mapping)
+        assertEquals(ImportMapping(0, 1, 2, 4, 5, null), mapping)
         val (parsed, invalid) = buildSales(table, mapping)
         assertEquals(1, invalid)
         assertEquals(2, parsed.size)
         assertEquals("Indomie, Goreng", parsed[0].itemName)
-        assertEquals(7000L, parsed[0].total)
+        assertEquals(2, parsed[0].quantity)
+        assertEquals(7000L, parsed[0].amount)
         val fresh = withoutExistingOrders(parsed, setOf("A1"))
         assertEquals(0, fresh.size)
     }
@@ -49,9 +51,9 @@ class UtilTest {
     @Test
     fun summaryGroupsDaysAndRanksItems() {
         val sales = listOf(
-            Sale(id = 1, date = "2026-12-01", itemName = "A", quantity = 2, unitPrice = 1000, total = 2000),
-            Sale(id = 2, date = "2026-12-01", itemName = "B", quantity = 1, unitPrice = 9000, total = 9000),
-            Sale(id = 3, date = "2026-12-02", itemName = "A", quantity = 5, unitPrice = 1000, total = 5000)
+            Sale(id = 1, date = "2026-12-01", itemName = "A", quantity = 2, amount = 2000),
+            Sale(id = 2, date = "2026-12-01", itemName = "B", quantity = 1, amount = 9000),
+            Sale(id = 3, date = "2026-12-02", itemName = "A", quantity = 5, amount = 5000)
         )
         val summary = summarize(sales, topCount = 1)
         assertEquals(2, summary.days.size)
@@ -71,5 +73,42 @@ class UtilTest {
         val groups = duplicateNameGroups(names)
         assertEquals(1, groups.size)
         assertEquals(2, groups[0].size)
+    }
+
+    @Test
+    fun oldBackupConvertsUnitPriceToAmount() {
+        val json = """
+            {
+              "version": 1,
+              "sales": [
+                {
+                  "id": 4,
+                  "date": "2026-12-01",
+                  "itemName": "Indomie",
+                  "quantity": 3,
+                  "unitPrice": 1000,
+                  "total": 3000,
+                  "note": "",
+                  "source": "manual",
+                  "orderId": null
+                }
+              ],
+              "savedNames": [
+                {
+                  "id": 2,
+                  "name": "Indomie",
+                  "lastUsedPrice": 1000,
+                  "useCount": 2,
+                  "lastUsedAt": 99
+                }
+              ]
+            }
+        """.trimIndent()
+        val (sales, names) = Backup.decode(json)
+        assertEquals(1, sales.size)
+        assertEquals(3000L, sales[0].amount)
+        assertEquals(3, sales[0].quantity)
+        assertEquals(1, names.size)
+        assertEquals(1000L, names[0].lastUsedAmount)
     }
 }

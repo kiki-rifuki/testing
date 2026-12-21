@@ -311,8 +311,8 @@ fun HomeScreen(viewModel: AppViewModel, onNavigate: (String) -> Unit) {
             existing = editing,
             savedNames = savedNames,
             onDismiss = { showSheet = false },
-            onSave = { date, name, quantity, unitPrice, note ->
-                viewModel.saveSale(editing, date, name, quantity, unitPrice, note)
+            onSave = { date, name, quantity, amount, note ->
+                viewModel.saveSale(editing, date, name, quantity, amount, note)
             }
         )
     }
@@ -426,7 +426,7 @@ private fun SaleRow(sale: Sale, onEdit: () -> Unit, onDelete: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${formatDateShort(sale.date)} · ${sale.quantity} × ${formatMoney(sale.unitPrice)}",
+                        text = "${formatDateShort(sale.date)} · ${stringResource(R.string.qty_value, sale.quantity)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -442,7 +442,7 @@ private fun SaleRow(sale: Sale, onEdit: () -> Unit, onDelete: () -> Unit) {
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    formatMoney(sale.total),
+                    formatMoney(sale.amount),
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.End

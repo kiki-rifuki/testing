@@ -15,12 +15,12 @@ data class SalesSummary(
 fun summarize(sales: List<Sale>, topCount: Int = 5): SalesSummary {
     val days = sales
         .groupBy { it.date }
-        .map { (date, list) -> DayTotal(date, list.sumOf { it.total }) }
+        .map { (date, list) -> DayTotal(date, list.sumOf { it.amount }) }
         .sortedByDescending { it.date }
 
     val items = sales
         .groupBy { it.itemName }
-        .map { (name, list) -> ItemTotal(name, list.sumOf { it.quantity }, list.sumOf { it.total }) }
+        .map { (name, list) -> ItemTotal(name, list.sumOf { it.quantity }, list.sumOf { it.amount }) }
 
     return SalesSummary(
         days = days,
