@@ -50,13 +50,13 @@ class UtilTest {
     fun summaryGroupsDaysAndRanksItems() {
         val sales = listOf(
             Sale(id = 1, date = "2026-12-01", itemName = "A", quantity = 2, unitPrice = 1000, total = 2000),
-            Sale(id = 2, date = "2026-12-01", itemName = "B", quantity = 1, unitPrice = 5000, total = 5000),
+            Sale(id = 2, date = "2026-12-01", itemName = "B", quantity = 1, unitPrice = 9000, total = 9000),
             Sale(id = 3, date = "2026-12-02", itemName = "A", quantity = 5, unitPrice = 1000, total = 5000)
         )
         val summary = summarize(sales, topCount = 1)
         assertEquals(2, summary.days.size)
         assertEquals("2026-12-02", summary.days[0].date)
-        assertEquals(7000L, summary.days[1].total)
+        assertEquals(11000L, summary.days[1].total)
         assertEquals("A", summary.topByQuantity[0].name)
         assertEquals("B", summary.topByRevenue[0].name)
     }
